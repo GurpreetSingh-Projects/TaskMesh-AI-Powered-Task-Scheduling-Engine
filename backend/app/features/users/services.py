@@ -608,3 +608,66 @@ class UserService:
             "page": page,
             "total_pages": total_pages,
         }
+
+    async def update_user_device(
+        self,
+        user_device_id: UUID,
+        device_data: UserDeviceCreateRequestSchema,
+        user: Users,
+    ):
+        device_data = device_data.model_dump(exclude_unset=True, exclude_none=True)
+
+        if not device_data:
+            raise HTTPException(
+                status_code=400, detail="Invalid update device data provided"
+            )
+
+        device_data["updated_by"] = user.user_id
+
+        update_query = (
+            update(UserDevices)
+            .where(
+                UserDevices.user_device_id == user_device_id,
+                UserDevices.user_id == user.user_id,
+                UserDevices.is_deleted.is_(False),
+            )
+            .values(**device_data)
+            .returning(UserDevices)
+        )
+
+        try:
+            response = (await self.db.execute(update_query)).scalar_one()
+
+            if response is None:
+                raise HTTPException(
+                    status_code=404, detail="No user device found with the given id"
+                )
+
+        except HTTPException:
+            await self.db.rollback()
+            raise
+        except IntegrityError as e:
+            await self.db.rollback()
+            logger.warning(
+                "Integrity error on task update | user_device_id={}, user_id={}, error={}",
+                user_device_id,
+                user.user_id,
+                e.orig,
+            )
+            raise HTTPException(
+                status_code=409, detail="An error occurred while updating user"
+            )
+        except Exception as e:
+            await self.db.rollback()
+            logger.warning(
+                "Exception on task update | user_device_id={}, user_id={}, error={}",
+                user_device_id,
+                user.user_id,
+                e,
+            )
+            raise HTTPException(
+                status_code=500, detail="An error occurred while updating task"
+            )
+
+        await self.db.commit()
+        return response
