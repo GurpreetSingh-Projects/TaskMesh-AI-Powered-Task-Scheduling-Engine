@@ -103,7 +103,7 @@ jobs:
             set -e
             cd ~/apps/taskmesh/taskmesh-backend/backend
             mkdir -p .env
-            cp ../../.env/.dev.env .env/
+            cp ../../secrets/.dev.env .env/
             docker compose pull &&
             docker compose up -d --no-build --remove-orphans
           EOF

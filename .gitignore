@@ -12,7 +12,6 @@ wheels/
 # Virtual environments
 .venv
 
-.env*
 alembic.ini
 
 
@@ -49,8 +48,8 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# secrets
+secrets/
 
 # typescript
 *.tsbuildinfo
