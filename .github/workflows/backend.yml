@@ -76,17 +76,24 @@ jobs:
 
           echo "${KNOWN_HOSTS}" > known_hosts
 
-          ssh -i key -o UserKnownHostsFile=known_hosts -o StrictHostKeyChecking=yes "$TARGET" 'bash -s' << 'EOF'
-            set -e
-            mkdir -p apps/taskmesh/taskmesh-backend/backend
+          ssh -i key \
+          -o UserKnownHostsFile=known_hosts \
+          -o StrictHostKeyChecking=yes \
+          "$TARGET" \
+          'mkdir -p ~/apps/taskmesh/taskmesh-backend/backend'
 
-          scp -i key -o UserKnownHostsFile=known_hosts -o StrictHostKeyChecking=yes docker-compose.yml << "$TARGET:~/apps/taskmesh/taskmesh-backend/backend/docker-compose.yml"
-
-          EOF
+          scp -i key \
+          -o UserKnownHostsFile=known_hosts \
+          -o StrictHostKeyChecking=yes \
+          docker-compose.yml \
+          "$TARGET:~/apps/taskmesh/taskmesh-backend/backend/docker-compose.yml"
 
       - name: Deploy to VM
         run: |
-          ssh -i key -o UserKnownHostsFile=known_hosts -o StrictHostKeyChecking=yes "$TARGET" 'bash -s' << 'EOF'
+          ssh -i key \
+          -o UserKnownHostsFile=known_hosts \
+          -o StrictHostKeyChecking=yes \
+          "$TARGET" 'bash -s' << 'EOF'
             set -e
             cd ~/apps/taskmesh/taskmesh-backend/backend
             cp ../../.env/.dev.env .
