@@ -18,6 +18,7 @@ from app.features.users.dependencies import get_user_service
 from app.features.users.enums import UserRoles
 from app.features.users.schemas import (
     UserDeviceCreateRequestSchema,
+    UserDeviceReadResponseItemSchema,
     UserDeviceReadResponseSchema,
     UserDeviceUpdateRequestSchema,
     UserEditRequestSchema,
@@ -153,7 +154,7 @@ async def deactivate_user_settings(
 
 @user_devices_router.post(
     "",
-    # response_model=UserDeviceReadResponseSchema,
+    response_model=UserDeviceReadResponseItemSchema,
     summary="Register the user's device",
 )
 async def create_user_device(
@@ -173,35 +174,38 @@ async def create_user_device(
     )
 
 
-# to continue from here, skip pagination for now
 @user_devices_router.get(
     "",
-    response_model=list[UserDeviceReadResponseSchema],
+    response_model=UserDeviceReadResponseSchema,
     summary="Get the user's registered devices",
 )
 async def get_user_devices(
+    limit: int = Query(5, ge=1, le=50),
+    offset: int = Query(0, ge=0),
     user=Depends(require_roles([UserRoles.ADMIN, UserRoles.USER])),
     user_service: UserService = Depends(get_user_service),
 ):
-    return await user_service.get_user_devices(user=user)
+    return await user_service.get_user_devices(limit=limit, offset=offset, user=user)
 
 
 @user_devices_router.patch(
     "",
-    response_model=UserDeviceReadResponseSchema,
+    response_model=UserDeviceReadResponseItemSchema,
     summary="Update the user's linked device",
     description="Upsert keyed on device_id. Send it on login, push token refresh and permission changes.",
 )
 async def update_user_device(
+    request: Request,
     user_device_id: UUID,
     device_data: UserDeviceUpdateRequestSchema,
     user=Depends(require_roles([UserRoles.ADMIN, UserRoles.USER])),
     user_service: UserService = Depends(get_user_service),
 ):
     return await user_service.update_user_device(
-        user=user,
+        user_device_id=user_device_id,
         device_data=device_data,
         ip_address=request.client.host if request.client else None,
+        user=user,
     )
 
 

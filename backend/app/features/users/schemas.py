@@ -130,7 +130,7 @@ class UserDeviceCreateRequestSchema(UserDeviceBaseSchema):
     push_token: str | None = Field(None, max_length=512)
 
 
-class UserDeviceReadResponseSchema(UserDeviceBaseSchema):
+class UserDeviceReadResponseItemSchema(UserDeviceBaseSchema):
     user_device_id: UUID
     user_id: UUID | None
     ip_address: str | None
@@ -145,3 +145,13 @@ class UserDeviceUpdateRequestSchema(UserDeviceBaseSchema):
 
     ip_address: str | None
     push_token: str | None = Field(None, max_length=512)
+
+
+class UserDeviceReadResponseSchema(BaseModel):
+    items: list[UserDeviceReadResponseItemSchema]
+    limit: int
+    offset: int
+    has_more: bool
+    total_tasks: int
+    page: int
+    total_pages: int
