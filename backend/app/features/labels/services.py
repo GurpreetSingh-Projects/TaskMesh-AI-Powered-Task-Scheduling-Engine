@@ -14,7 +14,11 @@ from app.features.activity.schemas import UserActivityCreateRequestSchema
 from app.features.activity.services import ActivityService
 from app.features.labels.enums import LabelOwner
 from app.features.labels.models import LabelMapping, Labels
-from app.features.labels.schemas import GetLabelsSchema, LabelCreateSchema
+from app.features.labels.schemas import (
+    GetLabelsSchema,
+    LabelCreateSchema,
+    LabelResponseSchema,
+)
 from app.features.storage.enums import FileStorageEntity
 from app.features.storage.services import StorageService
 from app.features.users.models import Users
@@ -189,7 +193,14 @@ class LabelsService:
         return SimpleNamespace(**response)
 
     async def get_label(self, user: Users, label_id: UUID):
+        cache_key = f"labels:{label_id}"
+
+        cached_data = await get_cache(cache_key)
+
         try:
+            if cached_data is not None:
+                return SimpleNamespace(**cached_data)
+
             query = (
                 select(Labels)
                 .where(
@@ -202,9 +213,15 @@ class LabelsService:
                 )
                 .limit(1)
             )
+
             label = (await self.db.execute(query)).scalar_one_or_none()
 
             if label is None:
+                logger.warning(
+                    "Label not found | user_id={} label_id={}",
+                    user.user_id,
+                    label_id,
+                )
                 raise HTTPException(status_code=404, detail="Label not found")
 
             if label.file_storage_id:
@@ -213,17 +230,31 @@ class LabelsService:
                     entity_type=FileStorageEntity.LABEL,
                 )
                 label.image_url = file_details.download_url
+            else:
+                label.image_url = None
 
-            self.db.expunge(label)
-            return {"items": label}
+            label_data = LabelResponseSchema.model_validate(label).model_dump()
+
+            await set_cache(cache_key=cache_key, data=label_data)
+
+            # logger.debug(
+            #     "Label retrieved successfully | user_id={} label_id={}",
+            #     user.user_id,
+            #     label_id,
+            # )
+
+            return label
 
         except HTTPException:
             raise
-        except Exception as e:
+
+        except Exception:
             logger.exception(
-                "get_label failed user_id={} label_id={}: {}", user.user_id, label_id, e
+                "Failed to retrieve label | user_id={} label_id={}",
+                user.user_id,
+                label_id,
             )
-            raise HTTPException(status_code=500, detail="Failed to fetch label")
+            raise
 
     # Unused function for updating label, implementation pending due to other p0 tasks
     async def update_label(self, user: Users, label_id: UUID, label_data):
