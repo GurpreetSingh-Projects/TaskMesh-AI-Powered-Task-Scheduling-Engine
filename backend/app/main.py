@@ -10,6 +10,7 @@ from app.core.schedulers import end_scheduler, start_scheduler
 from app.database import Base, engine
 from app.features.activity.routers import router as actiivty_router
 from app.features.auth.routers import router as auth_router
+from app.features.health.routers import health_router
 from app.features.labels.routers import router as label_router
 from app.features.onboarding.routers import router as onboarding_router
 from app.features.storage.routers import router as storage_router
@@ -39,17 +40,6 @@ app = FastAPI(
         "url": "https://gurpreet-singh-chadha.vercel.app/",
     },
 )
-
-health_router = APIRouter(tags=["Health"])
-
-
-@health_router.api_route(
-    "/awake",
-    summary="Health endpoint for checking api availability and server status",
-    methods=["GET", "HEAD"],
-)
-def awake():
-    return {"messsage": "TaskMesh - AI Powered Task Scheduling Engine is online"}
 
 
 app.include_router(health_router)
