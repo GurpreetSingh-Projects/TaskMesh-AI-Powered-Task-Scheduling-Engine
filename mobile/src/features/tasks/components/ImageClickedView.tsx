@@ -18,7 +18,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import ThemeText from "@/components/ThemeText";
 import ThemeTabGroup from "@/components/ThemeTabGroup";
 import PagerView from "react-native-pager-view";
-import DatePicker from "react-native-date-picker";
+// import DatePicker from "react-native-date-picker";
 import BackButton from "@/components/BackButton";
 import { DrawerMode, FileType } from "@/features/auth/types";
 import { useCreateTaskMutation } from "../taskApi";
@@ -262,7 +262,7 @@ const ImageClickedView = (props: ImageClickedViewProps) => {
                 name="due_at"
                 render={({ field: { value, onChange } }) => (
                   <View className="items-center justify-center">
-                    <DatePicker
+                    {/* <DatePicker
                       mode="datetime"
                       locale="en"
                       minuteInterval={5}
@@ -270,7 +270,7 @@ const ImageClickedView = (props: ImageClickedViewProps) => {
                       onDateChange={setDueDate}
                       hitSlop={25}
                       style={{ opacity: 0.75 }}
-                    />
+                    /> */}
                   </View>
                 )}
               />
