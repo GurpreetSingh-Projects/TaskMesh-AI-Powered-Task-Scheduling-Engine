@@ -48,15 +48,6 @@ const config: ExpoConfig = {
         faceIDPermission: "Allow TaskMesh AI access to store securely",
       },
     ],
-    [
-      "react-native-edge-to-edge",
-      {
-        android: {
-          parentTheme: "Default",
-          enforceNavigationBarContrast: true,
-        },
-      },
-    ],
     "expo-font",
     "expo-image",
     "expo-status-bar",
