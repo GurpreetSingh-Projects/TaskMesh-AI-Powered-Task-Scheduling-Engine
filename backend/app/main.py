@@ -15,7 +15,11 @@ from app.features.labels.routers import router as label_router
 from app.features.onboarding.routers import router as onboarding_router
 from app.features.storage.routers import router as storage_router
 from app.features.tasks.routers import router as task_router
-from app.features.users.routers import user_router, user_settings_router
+from app.features.users.routers import (
+    user_devices_router,
+    user_router,
+    user_settings_router,
+)
 
 setup_logging()
 
@@ -46,6 +50,7 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(user_router)
 app.include_router(user_settings_router)
+app.include_router(user_devices_router)
 app.include_router(onboarding_router)
 app.include_router(label_router)
 app.include_router(task_router)
