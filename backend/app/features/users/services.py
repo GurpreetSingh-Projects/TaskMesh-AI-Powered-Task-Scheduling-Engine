@@ -215,7 +215,7 @@ class UserService:
         profile_img: UploadFile | None = None,
     ):
         file_record = None
-        cache_key = f"users:{user.user_id}:get"
+        cache_key = f"users:{user.user_id}"
 
         if user_data is not None:
             user_data = user_data.model_dump(exclude_unset=True, exclude_none=True)
@@ -341,7 +341,7 @@ class UserService:
                 detail=f"An error occurred while updating task: {str(e)}",
             )
 
-        cache_key = f"users:{user.user_id}:get"
+        cache_key = f"users:{user.user_id}"
         await delete_cache(cache_key)
 
         await self.db.commit()
@@ -434,7 +434,7 @@ class UserService:
         )
 
         try:
-            user_settings = (await self.db.execute(query)).scalars().first()
+            user_settings = (await self.db.execute(query)).scalar_one_or_none()
 
             if user_settings is None:
                 raise HTTPException(status_code=404, detail="User settings not found")
@@ -446,6 +446,10 @@ class UserService:
             raise HTTPException(
                 status_code=500, detail="An error occurred while getting user settings"
             )
+
+        user_settings = UserSettingsReadResponseSchema.model_validate(
+            user_settings
+        ).model_dump(mode="json")
 
         await set_cache(cache_key=cache_key, data=user_settings)
         return user_settings
