@@ -82,6 +82,8 @@ jobs:
 
           scp -i key -o UserKnownHostsFile=known_hosts -o StrictHostKeyChecking=yes docker-compose.yml << "$TARGET:~/apps/taskmesh/taskmesh-backend/backend/docker-compose.yml"
 
+          EOF
+
       - name: Deploy to VM
         run: |
           ssh -i key -o UserKnownHostsFile=known_hosts -o StrictHostKeyChecking=yes "$TARGET" 'bash -s' << 'EOF'
