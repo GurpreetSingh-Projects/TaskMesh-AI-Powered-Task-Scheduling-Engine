@@ -3,7 +3,7 @@ import { ExpoConfig } from "expo/config";
 const config: ExpoConfig = {
   name: "TaskMesh AI",
   slug: "taskmesh-ai",
-  version: "1.0.12",
+  version: "1.0.13",
   orientation: "portrait",
   icon: "./assets/images/taskmesh-logo.png",
   scheme: "taskmesh",
