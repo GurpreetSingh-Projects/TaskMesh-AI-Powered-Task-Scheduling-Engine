@@ -62,6 +62,9 @@ jobs:
       id-token: write
 
     steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
       - name: Setup TailScale Access
         uses: tailscale/github-action@v4
         with:
