@@ -359,11 +359,17 @@ class TaskService:
         )
 
         try:
-            response = (await self.db.execute(update_query)).scalar_one()
+            response = (await self.db.execute(update_query)).scalar_one_or_none()
 
             if response is None:
+                logger.warning(
+                    "Task update failed: task not found | task_id={}, user_id={}",
+                    task_id,
+                    user.user_id,
+                )
                 raise HTTPException(
-                    status_code=404, detail="No task found with the given id"
+                    status_code=404,
+                    detail="No task found with the given id",
                 )
 
             await self.activity_service.record_activity(
@@ -374,9 +380,19 @@ class TaskService:
                 ),
                 user=user,
             )
+
+            await self.db.commit()
+
+            logger.info(
+                "Task updated successfully | task_id={}, user_id={}",
+                task_id,
+                user.user_id,
+            )
+
         except HTTPException:
             await self.db.rollback()
             raise
+
         except IntegrityError as e:
             await self.db.rollback()
             logger.warning(
@@ -386,21 +402,21 @@ class TaskService:
                 e.orig,
             )
             raise HTTPException(
-                status_code=409, detail="An error occurred while updating user"
-            )
-        except Exception as e:
-            await self.db.rollback()
-            logger.warning(
-                "Exception on task update | task_id={}, user_id={}, error={}",
-                task_id,
-                user.user_id,
-                e,
-            )
-            raise HTTPException(
-                status_code=500, detail="An error occurred while updating task"
+                status_code=409,
+                detail="An error occurred while updating task",
             )
 
-        await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            logger.exception(
+                "Unexpected error during task update | task_id={}, user_id={}",
+                task_id,
+                user.user_id,
+            )
+            raise HTTPException(
+                status_code=500,
+                detail="An error occurred while updating task",
+            )
 
         self.db.expunge(response)
 
