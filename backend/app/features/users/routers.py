@@ -1,10 +1,25 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from uuid import UUID
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
 from pydantic import EmailStr
 
 from app.core.dependencies import require_roles
+from app.core.utils import extract_headers
 from app.features.users.dependencies import get_user_service
 from app.features.users.enums import UserRoles
 from app.features.users.schemas import (
+    UserDeviceCreateRequestSchema,
+    UserDeviceReadResponseSchema,
+    UserDeviceUpdateRequestSchema,
     UserEditRequestSchema,
     UserReadResponseSchema,
     UserSettingsCreateRequestSchema,
@@ -17,7 +32,10 @@ user_router = APIRouter(prefix="/users", tags=["Users"])
 
 user_settings_router = APIRouter(prefix="/users/settings", tags=["User Settings"])
 
+user_devices_router = APIRouter(prefix="/users/devices", tags=["User Devices"])
 
+
+# User Router
 @user_router.get(
     "/get",
     response_model=UserReadResponseSchema,
@@ -63,6 +81,7 @@ async def edit_user(
     )
 
 
+# User Settings Router
 @user_settings_router.post(
     "",
     response_model=UserSettingsReadResponseSchema,
@@ -118,3 +137,83 @@ async def deactivate_user_settings(
     user_service: UserService = Depends(get_user_service),
 ):
     await user_service.deactivate_user_settings(user=user)
+
+
+# User Devices Router
+
+# Need this in all api headers
+# x-request-id
+# x-user-device-id
+# x-device-id
+# x-battery-level
+# x-location
+
+# need to add upsert in this to continue from here
+
+
+@user_devices_router.post(
+    "",
+    # response_model=UserDeviceReadResponseSchema,
+    summary="Register the user's device",
+)
+async def create_user_device(
+    request: Request,
+    device_data: UserDeviceCreateRequestSchema,
+    user=Depends(require_roles([UserRoles.ADMIN, UserRoles.USER])),
+    user_service: UserService = Depends(get_user_service),
+):
+    metadata = extract_headers(request)
+    metadata.pop("request_id", None)
+    metadata.pop("user_device_id", None)
+
+    ip_address = request.client.host if request.client else None
+
+    return await user_service.create_user_device(
+        device_data=device_data, metadata=metadata, ip_address=ip_address, user=user
+    )
+
+
+# to continue from here
+@user_devices_router.get(
+    "",
+    response_model=list[UserDeviceReadResponseSchema],
+    summary="Get the user's registered devices",
+)
+async def get_user_devices(
+    user=Depends(require_roles([UserRoles.ADMIN, UserRoles.USER])),
+    user_service: UserService = Depends(get_user_service),
+):
+    return await user_service.get_user_devices(user=user)
+
+
+@user_devices_router.patch(
+    "",
+    response_model=UserDeviceReadResponseSchema,
+    summary="Update the user's linked device",
+    description="Upsert keyed on device_id. Send it on login, push token refresh and permission changes.",
+)
+async def update_user_device(
+    user_device_id: UUID,
+    device_data: UserDeviceUpdateRequestSchema,
+    user=Depends(require_roles([UserRoles.ADMIN, UserRoles.USER])),
+    user_service: UserService = Depends(get_user_service),
+):
+    return await user_service.update_user_device(
+        user=user,
+        device_data=device_data,
+        ip_address=request.client.host if request.client else None,
+    )
+
+
+@user_devices_router.patch(
+    "/{device_id}/deactivate",
+    status_code=204,
+    summary="Deactivate a user device",
+    description="Admin-only endpoint. Regular users are not authorized to access this endpoint.",
+)
+async def deactivate_user_device(
+    device_id: str,
+    user=Depends(require_roles([UserRoles.ADMIN])),
+    user_service: UserService = Depends(get_user_service),
+):
+    await user_service.deactivate_user_device(user=user, user_device_id=device_id)
