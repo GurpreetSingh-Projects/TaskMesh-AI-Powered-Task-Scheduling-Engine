@@ -50,6 +50,7 @@ yarn-error.*
 
 # secrets
 secrets/
+*env
 
 # typescript
 *.tsbuildinfo
