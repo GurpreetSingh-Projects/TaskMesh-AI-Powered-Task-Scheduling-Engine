@@ -1,7 +1,9 @@
+import json
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from uuid import UUID
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
@@ -45,3 +47,24 @@ def decode_token(token: str):
         return TokenSchema.model_validate(payload)
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired token!!")
+
+
+def extract_headers(request: Request) -> dict:
+    headers = request.headers
+
+    request_id = headers.get("x-request-id", "")[:36] or None
+    user_device_id = headers.get("x-user-device-id", "")[:36] or None
+    battery_level = headers.get("x-battery-level", "")[:5] or None
+    location = headers.get("x-location", "")[:100] or None
+
+    try:
+        parsed_location = json.loads(location) if location is not None else None
+    except ValueError:
+        parsed_location = None
+
+    return {
+        "request_id": request_id,
+        "user_device_id": user_device_id,
+        "battery_level": battery_level,
+        "location": parsed_location,
+    }
