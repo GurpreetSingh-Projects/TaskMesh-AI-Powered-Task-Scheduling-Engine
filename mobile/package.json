@@ -1,7 +1,7 @@
 {
   "name": "taskmesh-ai-powered-task-scheduling-engine",
   "main": "index.ts",
-  "version": "1.0.13",
+  "version": "1.0.15",
   "scripts": {
     "start": "pnpm exec expo start -c",
     "reset-project": "node ./scripts/reset-project.js",
@@ -57,7 +57,7 @@
     "react-native-nitro-fetch": "^1.11.0",
     "react-native-nitro-image": "^0.15.2",
     "react-native-nitro-modules": "^0.37.2",
-    "react-native-pager-view": "^9.0.7",
+    "react-native-pager-view": "^10.0.4",
     "react-native-reanimated": "~4.9.0",
     "react-native-reanimated-carousel": "^5.2.2",
     "react-native-safe-area-context": "~5.11.1",
