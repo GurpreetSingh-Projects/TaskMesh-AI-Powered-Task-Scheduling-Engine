@@ -113,9 +113,8 @@ class LabelsService:
                 file_storage_id=label_response.file_storage_id,
                 entity_type=FileStorageEntity.LABEL,
             )
-            label_response.image_url = await self.storage_service.get_signed_asset_url(
-                storage_key=file_details.storage_key
-            )
+
+            label_response.image_url = file_details.download_url
         else:
             label_response.image_url = None
 
@@ -145,9 +144,7 @@ class LabelsService:
                     file_storage_id=label.file_storage_id,
                     entity_type=FileStorageEntity.LABEL,
                 )
-                label.image_url = await self.storage_service.get_signed_asset_url(
-                    storage_key=file_details.storage_key
-                )
+                label.image_url = file_details.download_url
             else:
                 label.image_url = None
 
@@ -181,9 +178,7 @@ class LabelsService:
                     file_storage_id=label.file_storage_id,
                     entity_type=FileStorageEntity.LABEL,
                 )
-                label.image_url = await self.storage_service.get_signed_asset_url(
-                    storage_key=file_details.storage_key
-                )
+                label.image_url = file_details.download_url
 
             self.db.expunge(label)
             return {"items": label}
