@@ -55,8 +55,8 @@ const config: ExpoConfig = {
       "expo-build-properties",
       {
         android: {
-          compileSdkVersion: 36,
-          targetSdkVersion: 36,
+          compileSdkVersion: 37,
+          targetSdkVersion: 37,
           minSdkVersion: 30,
         },
       },
