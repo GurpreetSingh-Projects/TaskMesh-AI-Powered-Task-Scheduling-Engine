@@ -64,6 +64,9 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          sparse-checkout: backend/docker-compose.yml
+          sparse-checkout-cone-mode: false
 
       - name: Setup TailScale Access
         uses: tailscale/github-action@v4
