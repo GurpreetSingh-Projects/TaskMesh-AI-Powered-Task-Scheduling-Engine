@@ -99,6 +99,7 @@ jobs:
           "$TARGET" 'bash -s' << 'EOF'
             set -e
             cd ~/apps/taskmesh/taskmesh-backend/backend
+            mkdir -p .env
             cp ../../.env/.dev.env .env/
             docker compose pull &&
             docker compose up -d --no-build --remove-orphans
