@@ -88,50 +88,51 @@ class UserSettingsEditRequestSchema(UserSettingsCreateRequestSchema):
 
 # User Devices Schemas
 class UserDeviceBaseSchema(BaseModel):
-    device_id: str
     location: dict[str, Any] | None = None
-    platform: str
-    device_name: str | None
-    manufacturer: str | None
-    model: str | None
-    device_type: str | None
-    os_version: str | None
-    brand: str | None
-    product_name: str | None
-    os_name: str | None
-    ram_total_mb: int | None
-    total_storage_mb: int | None
-    available_storage_mb: int | None
-    max_memory_mb: int | None
-    locale: str | None
-    timezone: str | None
-    region: str | None
-    currency: str | None
-    battery_level: int | None
-    battery_state: str | None
-    app_version: str | None
-    app_build: str | None
-    app_install_id: str | None
-    application_id: str | None
-    camera_permission: PermissionStatus | None
-    microphone_permission: PermissionStatus | None
-    location_permission: PermissionStatus | None
-    contacts_permission: PermissionStatus | None
-    notification_permission: PermissionStatus | None
-    photos_permission: PermissionStatus | None
-    calendar_permission: PermissionStatus | None
-    push_token_updated_at: datetime | None
-    last_seen_at: datetime | None
+    platform: str | None = None
+    device_name: str | None = None
+    manufacturer: str | None = None
+    model: str | None = None
+    device_type: str | None = None
+    os_version: str | None = None
+    brand: str | None = None
+    product_name: str | None = None
+    os_name: str | None = None
+    ram_total_mb: int | None = None
+    total_storage_mb: int | None = None
+    available_storage_mb: int | None = None
+    max_memory_mb: int | None = None
+    locale: str | None = None
+    timezone: str | None = None
+    region: str | None = None
+    currency: str | None = None
+    battery_level: int | None = None
+    battery_state: str | None = None
+    app_version: str | None = None
+    app_build: str | None = None
+    app_install_id: str | None = None
+    application_id: str | None = None
+    camera_permission: PermissionStatus | None = None
+    microphone_permission: PermissionStatus | None = None
+    location_permission: PermissionStatus | None = None
+    contacts_permission: PermissionStatus | None = None
+    notification_permission: PermissionStatus | None = None
+    photos_permission: PermissionStatus | None = None
+    calendar_permission: PermissionStatus | None = None
+    push_token_updated_at: datetime | None = None
+    last_seen_at: datetime | None = None
 
 
 class UserDeviceCreateRequestSchema(UserDeviceBaseSchema):
     model_config = ConfigDict(extra="forbid")
 
+    device_id: str
     push_token: str | None = Field(None, max_length=512)
 
 
 class UserDeviceReadResponseItemSchema(UserDeviceBaseSchema):
     user_device_id: UUID
+    device_id: str
     user_id: UUID | None
     ip_address: str | None
     created_by: UUID | None
@@ -143,7 +144,8 @@ class UserDeviceReadResponseItemSchema(UserDeviceBaseSchema):
 class UserDeviceUpdateRequestSchema(UserDeviceBaseSchema):
     model_config = ConfigDict(extra="forbid")
 
-    ip_address: str | None
+    device_id: str | None = None
+    ip_address: str | None = None
     push_token: str | None = Field(None, max_length=512)
 
 
