@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import UUID
@@ -5,9 +6,9 @@ from uuid import UUID
 from fastapi import HTTPException, UploadFile
 from loguru import logger
 from pydantic import EmailStr
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -501,6 +502,7 @@ class UserService:
         return
 
     # User Devices functions
+
     async def create_user_device(
         self,
         device_data: UserDeviceCreateRequestSchema,
@@ -535,7 +537,7 @@ class UserService:
             await self.db.rollback()
             logger.exception(
                 "Device registration failed | device_id={}, user_id={}",
-                device_data.device_id,
+                device_data.get("device_id"),
                 user.user_id,
             )
 
@@ -555,3 +557,54 @@ class UserService:
                 status_code=500,
                 detail="An error occurred while registering the device.",
             )
+
+    async def get_user_devices(
+        self,
+        user: Users,
+        limit: int = 1,
+        offset: int = 0,
+    ):
+        query = (
+            select(UserDevices)
+            .where(
+                UserDevices.user_id == user.user_id,
+                UserDevices.is_deleted.is_(False),
+                UserDevices.deleted_at.is_(None),
+            )
+            .order_by(UserDevices.last_seen_at.desc())
+            .offset(offset)
+            .limit(limit)
+        )
+
+        count_query = select(func.count(UserDevices.user_id)).where(
+            UserDevices.user_id == user.user_id,
+            UserDevices.is_deleted.is_(False),
+            UserDevices.deleted_at.is_(None),
+        )
+
+        try:
+            user_devices = (await self.db.execute(query)).scalars().all()
+            user_devices_count = (
+                await self.db.execute(count_query)
+            ).scalar_one_or_none()
+
+            has_more = offset + len(user_devices) < user_devices_count
+            page = (offset // limit) + 1
+            total_pages = math.ceil(user_devices_count / limit)
+
+        except SQLAlchemyError:
+            logger.exception(
+                "Failed to fetch user devices | user_id=%s",
+                user.user_id,
+            )
+            raise
+
+        return {
+            "items": user_devices,
+            "limit": limit,
+            "offset": offset,
+            "has_more": has_more,
+            "total_tasks": user_devices_count,
+            "page": page,
+            "total_pages": total_pages,
+        }
