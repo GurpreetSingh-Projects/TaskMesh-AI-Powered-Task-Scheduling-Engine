@@ -1,16 +1,23 @@
-from pydantic import BaseModel, RootModel
 from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, RootModel
+
 from app.core.enums import ActivationStatus
 from app.features.onboarding.enums import OnboardingQuestionType
 
+
 class QuestionnaireOptionSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     title: str
     description: str | None = None
     option_order: int
     file_storage_id: UUID | None = None
 
+
 class QuestionnaireOptionReadSchema(QuestionnaireOptionSchema):
     image_url: str | None
+
 
 class OnboardingQuestionnaireRequestSchema(BaseModel):
     title: str
@@ -19,6 +26,7 @@ class OnboardingQuestionnaireRequestSchema(BaseModel):
     question_type: OnboardingQuestionType
     is_required: bool
     question_order: int = 0
+
 
 class OnboardingQuestionnaireItemSchema(BaseModel):
     onboarding_question_id: UUID
@@ -29,9 +37,11 @@ class OnboardingQuestionnaireItemSchema(BaseModel):
     is_required: bool
     question_order: int
 
+
 class OnboardingQuestionnaireReadResponseSchema(BaseModel):
     items: list[OnboardingQuestionnaireItemSchema]
     total: int
+
 
 class OnboardingQuestionnaireEditRequestSchema(BaseModel):
     title: str | None = None
@@ -42,10 +52,12 @@ class OnboardingQuestionnaireEditRequestSchema(BaseModel):
     is_required: bool | None = None
     question_order: int | None = None
 
+
 class OnboardingQuestionnaireItemRequestSchema(RootModel[dict[UUID, list]]):
     pass
 
-class OnboardingResponsesSchema(BaseModel):
+
+class OnboardingResponseSchema(BaseModel):
     onboarding_questionnaire_response_id: UUID
     onboarding_question_id: UUID
     user_id: UUID
@@ -57,6 +69,13 @@ class OnboardingResponsesSchema(BaseModel):
     is_required: bool
     question_order: int
     options: list[QuestionnaireOptionReadSchema]
+
+
+class OnboardingResponsesSchema(RootModel[list[OnboardingResponseSchema]]):
+    model_config = ConfigDict(from_attributes=True)
+
+    pass
+
 
 class OnboardingeResponseItemRequestSchema(OnboardingQuestionnaireItemRequestSchema):
     pass
