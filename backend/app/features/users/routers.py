@@ -195,7 +195,6 @@ async def get_user_devices(
     description="Upsert keyed on device_id. Send it on login, push token refresh and permission changes.",
 )
 async def update_user_device(
-    request: Request,
     user_device_id: UUID,
     device_data: UserDeviceUpdateRequestSchema,
     user=Depends(require_roles([UserRoles.ADMIN, UserRoles.USER])),
@@ -204,7 +203,6 @@ async def update_user_device(
     return await user_service.update_user_device(
         user_device_id=user_device_id,
         device_data=device_data,
-        ip_address=request.client.host if request.client else None,
         user=user,
     )
 
