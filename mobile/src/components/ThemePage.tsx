@@ -7,7 +7,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useKeepAwake } from "expo-keep-awake";
 import { themeColors } from "@/theme";
-import { SystemBars, SystemBarStyle } from "react-native-edge-to-edge";
+// import { SystemBars, SystemBarStyle } from "react-native-edge-to-edge";
 
 export type ThemePageProps = {
   children: ReactNode;
@@ -16,8 +16,8 @@ export type ThemePageProps = {
   noSafeArea?: boolean;
   isScrollable?: boolean;
   backgroundColor?: string;
-  statusBarColor?: SystemBarStyle;
-  navigationBarColor?: SystemBarStyle;
+  // statusBarColor?: SystemBarStyle;
+  // navigationBarColor?: SystemBarStyle;
   keyboardOffsetOpened?: number;
   keyboardOffsetClosed?: number;
 };
@@ -35,12 +35,12 @@ const ThemePage = (props: ThemePageProps) => {
 
   return (
     <>
-      <SystemBars
+      {/* <SystemBars
         style={{
           statusBar: props?.statusBarColor ?? "auto",
           navigationBar: props?.navigationBarColor ?? "auto",
         }}
-      />
+      /> */}
 
       <Container
         style={{
