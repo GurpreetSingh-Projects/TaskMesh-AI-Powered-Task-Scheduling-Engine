@@ -295,9 +295,7 @@ class TaskService:
                     file_storage_id=task.file_storage_id,
                     entity_type=FileStorageEntity.TASK,
                 )
-                task.image_url = await self.storage_service.get_signed_asset_url(
-                    storage_key=file_details.storage_key
-                )
+                task.image_url = file_details.download_url
             else:
                 task.image_url = None
 
