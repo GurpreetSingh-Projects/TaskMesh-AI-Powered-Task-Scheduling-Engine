@@ -19,9 +19,13 @@ from app.features.activity.services import ActivityService
 from app.features.storage.enums import FileStorageEntity
 from app.features.storage.models import FileStorage
 from app.features.storage.services import StorageService
-from app.features.users.models import Users, UserSettings
+from app.features.users.models import UserDevices, Users, UserSettings
 from app.features.users.schemas import (
+    UserDeviceCreateRequestSchema,
+    UserDeviceReadResponseSchema,
+    UserDeviceUpdateRequestSchema,
     UserEditRequestSchema,
+    UserReadResponseSchema,
     UserSettingsCreateRequestSchema,
     UserSettingsEditRequestSchema,
     UserSettingsReadResponseSchema,
@@ -34,6 +38,7 @@ class UserService:
         self.storage_service = StorageService(db)
         self.activity_service = ActivityService(db)
 
+    # User functions
     async def get_user_details(
         self,
         email: EmailStr | None = None,
@@ -262,6 +267,7 @@ class UserService:
         await self.db.commit()
         return
 
+    # User Settings functions
     async def create_user_settings(
         self,
         user: Users,
@@ -493,3 +499,59 @@ class UserService:
         await self.db.commit()
         logger.info("Deactivated user settings for user: {}", user.user_id)
         return
+
+    # User Devices functions
+    async def create_user_device(
+        self,
+        device_data: UserDeviceCreateRequestSchema,
+        metadata: dict,
+        ip_address: str | None,
+        user: Users,
+    ):
+        device_data = {
+            **device_data.model_dump(exclude_unset=True),
+            **metadata,
+            "ip_address": ip_address,
+        }
+
+        insert_query = (
+            insert(UserDevices)
+            .values(
+                user_id=user.user_id,
+                created_by=user.user_id,
+                updated_by=user.user_id,
+                **device_data,
+            )
+            .returning(UserDevices)
+        )
+
+        try:
+            user_device = (await self.db.execute(insert_query)).scalar_one_or_none()
+
+            await self.db.commit()
+            return user_device
+
+        except IntegrityError as e:
+            await self.db.rollback()
+            logger.exception(
+                "Device registration failed | device_id={}, user_id={}",
+                device_data.device_id,
+                user.user_id,
+            )
+
+            raise HTTPException(
+                status_code=409,
+                detail="Device registration failed due to a duplicate or invalid value.",
+            )
+
+        except Exception as e:
+            await self.db.rollback()
+            logger.exception(
+                "Device registration failed | device_id={}, user_id={}",
+                device_data.device_id,
+                user.user_id,
+            )
+            raise HTTPException(
+                status_code=500,
+                detail="An error occurred while registering the device.",
+            )
