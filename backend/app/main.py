@@ -1,9 +1,12 @@
 from contextlib import asynccontextmanager
 
+import aioboto3
+from botocore.config import Config
 from fastapi import APIRouter, FastAPI
 from loguru import logger
 
 from app import features
+from app.config import settings
 from app.core.logging import setup_logging
 from app.core.redis import redis_client
 from app.core.schedulers import end_scheduler, start_scheduler
@@ -28,10 +31,26 @@ setup_logging()
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
     start_scheduler()
-    yield
-    end_scheduler()
-    await redis_client.aclose()
+
+    session = aioboto3.Session()
+    _client_kwargs = dict(
+        service_name="s3",
+        endpoint_url=settings.B2_ENDPOINT,
+        aws_access_key_id=settings.B2_KEY_ID,
+        aws_secret_access_key=settings.B2_APPLICATION_KEY,
+        config=Config(signature_version="s3v4"),
+    )
+
+    async with session.client(**_client_kwargs) as s3:
+        app.state.s3_client = s3
+
+    try:
+        yield
+    finally:
+        end_scheduler()
+        await redis_client.aclose()
 
 
 app = FastAPI(
