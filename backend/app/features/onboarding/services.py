@@ -28,7 +28,7 @@ from app.features.users.models import Users
 from app.features.users.services import UserService
 
 ONBOARDING_QUESTIONS_CACHE_KEY = "onboarding:questions"
-ONBOARDING_QUESTIONS_RESPONSES_CACHE_KEY = "onboarding:questions:responses"
+ONBOARDING_QUESTIONS_RESPONSES_CACHE_KEY = "onboarding:questions:responses:user"
 
 
 class OnboardingService:
