@@ -7,6 +7,8 @@ from sqlalchemy import and_, asc, bindparam, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
+from app.core.redis import delete_cache, delete_cache_pattern, get_cache, set_cache
 from app.features.onboarding.models import (
     OnboardingQuestionnaire,
     OnboardingQuestionnaireResponse,
@@ -37,6 +39,8 @@ class OnboardingService:
         user: Users,
         onboarding_questions: list[OnboardingQuestionnaireRequestSchema],
     ):
+        cache_key = "onboarding:questions"
+
         if not onboarding_questions:
             raise HTTPException(
                 status_code=400, detail="No onboarding questions provided."
@@ -95,6 +99,7 @@ class OnboardingService:
             )
 
         await self.db.commit()
+        await delete_cache(cache_key=cache_key)
 
         count_query = select(
             func.count(OnboardingQuestionnaire.onboarding_question_id)
@@ -108,6 +113,8 @@ class OnboardingService:
         return {"items": added_questions, "total": total}
 
     async def get_onboarding_questions(self):
+        cache_key = "onboarding:questions"
+
         questions_query = (
             select(OnboardingQuestionnaire)
             .where(
@@ -162,7 +169,12 @@ class OnboardingService:
 
         total = (await self.db.execute(count_query)).scalar_one()
 
-        return {"items": questions, "total": total}
+        response = {"items": questions, "total": total}
+        await set_cache(
+            cache_key=cache_key, data=response, ttl=settings.ASSET_TOKEN_EXPIRY_SECONDS
+        )
+
+        return response
 
     async def edit_onboarding_question(
         self,
@@ -170,6 +182,7 @@ class OnboardingService:
         question_data: OnboardingQuestionnaireEditRequestSchema,
         user: Users,
     ):
+        cache_key = "onboarding:questions"
         updated_question = question_data.model_dump(exclude_unset=True, mode="json")
 
         if not updated_question:
@@ -193,6 +206,7 @@ class OnboardingService:
                     status_code=404,
                     detail="No onboarding question found for the entered question_id",
                 )
+            await delete_cache(cache_key=cache_key)
             await self.db.commit()
             return result
 
@@ -208,6 +222,7 @@ class OnboardingService:
             )
 
     async def deactivate_onboarding_question(self, question_id: UUID, user: Users):
+        cache_key = "onboarding:questions"
         updated_question = {
             "updated_by": user.user_id,
             "is_deleted": True,
@@ -229,6 +244,8 @@ class OnboardingService:
                 detail="No onboarding question found for the entered question_id",
             )
         await self.db.commit()
+        await delete_cache(cache_key=cache_key)
+
         return
 
     async def add_onboarding_questions_response(
