@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from uuid import UUID
 
 from fastapi import HTTPException
+from loguru import logger
 from sqlalchemy import and_, asc, bindparam, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +18,9 @@ from app.features.onboarding.models import (
 from app.features.onboarding.schemas import (
     OnboardingQuestionnaireEditRequestSchema,
     OnboardingQuestionnaireItemRequestSchema,
+    OnboardingQuestionnaireReadResponseSchema,
     OnboardingQuestionnaireRequestSchema,
+    OnboardingResponsesSchema,
 )
 from app.features.storage.models import FileStorage, FileStorageEntity
 from app.features.storage.services import StorageService
@@ -176,6 +179,10 @@ class OnboardingService:
         total = (await self.db.execute(count_query)).scalar_one()
 
         response = {"items": questions, "total": total}
+        response = OnboardingQuestionnaireReadResponseSchema.model_validate(
+            response
+        ).model_config(mode="json")
+
         await set_cache(
             cache_key=ONBOARDING_QUESTIONS_CACHE_KEY,
             data=response,
@@ -339,13 +346,14 @@ class OnboardingService:
         await delete_cache(cache_key)
         return onboarding_result
 
+    # need to fix the missing property of image_url not being generated which is backend error not cache
     async def get_onboarding_responses(self, user: Users):
         cache_key = f"{ONBOARDING_QUESTIONS_RESPONSES_CACHE_KEY}:{user.user_id}"
 
         cached_data = await get_cache(cache_key)
 
         if cached_data is not None:
-            return SimpleNamespace(**cached_data)
+            return cached_data
 
         query = (
             select(
@@ -366,18 +374,38 @@ class OnboardingService:
                 == OnboardingQuestionnaire.onboarding_question_id,
             )
             .where(OnboardingQuestionnaireResponse.user_id == user.user_id)
+            .order_by(OnboardingQuestionnaireResponse.created_at)
             .limit(25)
         )
 
-        response = (await self.db.execute(query)).mappings().all()
+        responses = (await self.db.execute(query)).mappings().all()
+
+        # logger.info("RESPONSE: {}", response)
+
+        # response = OnboardingResponsesSchema.model_validate(response).model_dump(
+        #     mode="json"
+        # )
+
+        for response in responses:
+            for option in response["options"] or []:
+                if option["file_storage_id"] is None:
+                    option["image_url"] = None
+                    continue
+
+                file_details = await self.storage_service.get_file_details(
+                    file_storage_id=option["file_storage_id"],
+                    entity_type=FileStorageEntity.ONBOARDING_QUESTIONNAIRE,
+                )
+
+                option["image_url"] = file_details.download_url
 
         await set_cache(
             cache_key=cache_key,
-            cached_data=response,
+            data=responses,
             ttl=settings.ASSET_TOKEN_EXPIRY_SECONDS,
         )
 
-        return response
+        return responses
 
     async def edit_onboarding_responses(
         self,
