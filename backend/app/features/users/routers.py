@@ -173,7 +173,7 @@ async def create_user_device(
     )
 
 
-# to continue from here
+# to continue from here, skip pagination for now
 @user_devices_router.get(
     "",
     response_model=list[UserDeviceReadResponseSchema],
