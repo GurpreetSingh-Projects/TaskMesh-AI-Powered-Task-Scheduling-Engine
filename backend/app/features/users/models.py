@@ -189,7 +189,7 @@ class UserDevices(Base):
     timezone: Mapped[str | None] = mapped_column(String(64))
     region: Mapped[str | None] = mapped_column(String(64))
     currency: Mapped[str | None] = mapped_column(String(8))
-    battery_level: Mapped[float | None] = mapped_column(Float)
+    battery_level: Mapped[int | None] = mapped_column(Integer)
     battery_state: Mapped[str | None] = mapped_column(String(16))
     app_version: Mapped[str | None] = mapped_column(String(32))
     app_build: Mapped[str | None] = mapped_column(String(32))
