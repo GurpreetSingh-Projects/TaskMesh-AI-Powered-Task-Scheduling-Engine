@@ -27,3 +27,4 @@ class LabelResponseSchema(BaseModel):
 
 class GetLabelsSchema(BaseModel):
     items: list[LabelResponseSchema]
+    total: int

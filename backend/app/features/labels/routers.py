@@ -82,7 +82,7 @@ async def get_label(
     label_service: LabelsService = Depends(get_labels_service),
 ):
     response = await label_service.get_label(
-        user_id=user.user_id,
+        user=user,
         label_id=label_id,
     )
 
