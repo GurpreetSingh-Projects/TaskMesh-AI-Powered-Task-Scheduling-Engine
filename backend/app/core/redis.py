@@ -10,68 +10,118 @@ from app.config import settings
 redis_client = Redis.from_url(settings.REDIS_URL, decode_responses=True)
 
 
-async def set_cache(cache_key: str, data: Any, ttl: int | None = None) -> None:
+async def set_cache(
+    cache_key: str,
+    data: Any,
+    ttl: int | None = None,
+) -> None:
+    if not cache_key:
+        return
+
+    ttl = ttl or settings.CACHE_TTL + random.randint(0, 90)
+
     try:
-        ttl = ttl or settings.CACHE_TTL + random.randint(0, 90)
-        if cache_key:
-            await redis_client.set(name=cache_key, value=to_json(data), ex=ttl)
-            logger.opt(depth=1).debug("Cache SET: key={} ttl={}s", cache_key, ttl)
+        await redis_client.set(
+            name=cache_key,
+            value=to_json(data),
+            ex=ttl,
+        )
+
+        logger.opt(depth=1).debug(
+            "Redis cache SET successful | cache_key={} ttl={}",
+            cache_key,
+            ttl,
+        )
+
     except Exception as e:
-        logger.opt(exception=True, depth=1).error(
-            "Cache SET failed: key={} ttl={} err={!r}", cache_key, ttl, e
+        logger.opt(exception=True, depth=1).warning(
+            "Redis cache SET failed | error={} cache_key={} ttl={}",
+            type(e).__name__,
+            cache_key,
+            ttl,
         )
 
 
-async def get_cache(cache_key: str) -> Any:
+async def get_cache(cache_key: str) -> Any | None:
+    if not cache_key:
+        return None
+
     try:
-        if cache_key is not None:
-            cached_data = await redis_client.get(name=cache_key)
-            if cached_data is not None:
-                data = from_json(cached_data)
-                logger.opt(depth=1).debug("Cache HIT: key={}", cache_key)
-                return data
-            logger.opt(depth=1).debug("Cache MISS: key={}", cache_key)
-    except Exception as e:
-        logger.opt(exception=True, depth=1).error(
-            "Cache GET failed: key={} err={!r}", cache_key, e
+        cached_data = await redis_client.get(name=cache_key)
+
+        if cached_data is not None:
+            logger.opt(depth=1).debug(
+                "Redis cache HIT | cache_key={}",
+                cache_key,
+            )
+            return from_json(cached_data)
+
+        logger.opt(depth=1).debug(
+            "Redis cache MISS | cache_key={}",
+            cache_key,
         )
+
+    except Exception as e:
+        logger.opt(exception=True, depth=1).warning(
+            "Redis cache GET failed | error={} cache_key={}",
+            type(e).__name__,
+            cache_key,
+        )
+
     return None
 
 
-async def delete_cache(*cache_keys: str) -> int:
+async def delete_cache(*cache_keys: str) -> None:
     if not cache_keys:
-        return 0
+        return
+
     try:
-        deleted = await redis_client.unlink(*cache_keys)
+        deleted_count = await redis_client.unlink(*cache_keys)
+
         logger.opt(depth=1).debug(
-            "Cache DELETE: deleted={} keys={}", deleted, cache_keys
+            "Redis cache UNLINK successful | requested_keys={} deleted_keys={}",
+            len(cache_keys),
+            deleted_count,
         )
-        return deleted
+
     except Exception as e:
-        logger.opt(exception=True, depth=1).error(
-            "Cache DELETE failed: keys={} err={!r}", cache_keys, e
+        logger.opt(exception=True, depth=1).warning(
+            "Redis cache UNLINK failed | error={} cache_keys={}",
+            type(e).__name__,
+            cache_keys,
         )
-        return 0
 
 
-async def delete_cache_pattern(pattern: str, count: int = 25) -> None:
+async def delete_cache_pattern(
+    pattern: str,
+    count: int = 25,
+) -> None:
     try:
         keys = []
-        deleted = 0
+        total_deleted = 0
 
-        async for key in redis_client.scan_iter(match=pattern, count=count):
+        async for key in redis_client.scan_iter(
+            match=pattern,
+            count=count,
+        ):
             keys.append(key)
 
-            if len(keys) > count:
-                deleted += await delete_cache(*keys)
+            if len(keys) >= count:
+                total_deleted += await delete_cache(*keys)
                 keys.clear()
 
-        deleted += await delete_cache(*keys)
+        if keys:
+            total_deleted += await delete_cache(*keys)
+
         logger.opt(depth=1).debug(
-            "Cache DELETE pattern done: pattern={} deleted={}", pattern, deleted
+            "Redis cache pattern UNLINK successful | pattern={} deleted_keys={}",
+            pattern,
+            total_deleted,
         )
 
     except Exception as e:
-        logger.opt(exception=True, depth=1).error(
-            "Cache DELETE pattern failed: pattern={} err={!r}", pattern, e
+        logger.opt(exception=True, depth=1).warning(
+            "Redis cache pattern UNLINK failed | error={} pattern={}",
+            type(e).__name__,
+            pattern,
         )
