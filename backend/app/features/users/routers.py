@@ -214,8 +214,8 @@ async def update_user_device(
     description="Admin-only endpoint. Regular users are not authorized to access this endpoint.",
 )
 async def deactivate_user_device(
-    device_id: str,
+    user_device_id: UUID,
     user=Depends(require_roles([UserRoles.ADMIN])),
     user_service: UserService = Depends(get_user_service),
 ):
-    await user_service.deactivate_user_device(user=user, user_device_id=device_id)
+    await user_service.deactivate_user_device(user=user, user_device_id=user_device_id)
