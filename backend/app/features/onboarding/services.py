@@ -346,7 +346,6 @@ class OnboardingService:
         await delete_cache(cache_key)
         return onboarding_result
 
-    # need to fix the missing property of image_url not being generated which is backend error not cache
     async def get_onboarding_responses(self, user: Users):
         cache_key = f"{ONBOARDING_QUESTIONS_RESPONSES_CACHE_KEY}:{user.user_id}"
 
@@ -378,15 +377,9 @@ class OnboardingService:
             .limit(25)
         )
 
-        responses = (await self.db.execute(query)).mappings().all()
+        onboarding_responses = (await self.db.execute(query)).mappings().all()
 
-        # logger.info("RESPONSE: {}", response)
-
-        # response = OnboardingResponsesSchema.model_validate(response).model_dump(
-        #     mode="json"
-        # )
-
-        for response in responses:
+        for response in onboarding_responses:
             for option in response["options"] or []:
                 if option["file_storage_id"] is None:
                     option["image_url"] = None
@@ -399,13 +392,17 @@ class OnboardingService:
 
                 option["image_url"] = file_details.download_url
 
+        onboarding_responses = OnboardingResponsesSchema.model_validate(
+            onboarding_responses
+        ).model_dump(mode="json")
+
         await set_cache(
             cache_key=cache_key,
-            data=responses,
+            data=onboarding_responses,
             ttl=settings.ASSET_TOKEN_EXPIRY_SECONDS,
         )
 
-        return responses
+        return onboarding_responses
 
     async def edit_onboarding_responses(
         self,
