@@ -3,7 +3,6 @@ name: taskmesh-ai
 services:
   api:
     image: ghcr.io/gurpreetsingh-projects/taskMesh-aI-powered-task-scheduling-engine-backend:dev-latest
-    container_name:
     container_name: taskmesh-api
     ports:
       - "8000:10000"
