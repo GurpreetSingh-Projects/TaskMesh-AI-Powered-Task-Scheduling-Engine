@@ -1,20 +1,25 @@
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, UploadFile
 from loguru import logger
-from sqlalchemy import insert, or_, select, update
+from sqlalchemy import func, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
+from app.core.redis import delete_cache, delete_cache_pattern, get_cache, set_cache
 from app.features.activity.enums import ActivityEntityType, UserActivityType
 from app.features.activity.schemas import UserActivityCreateRequestSchema
 from app.features.activity.services import ActivityService
 from app.features.labels.enums import LabelOwner
 from app.features.labels.models import LabelMapping, Labels
-from app.features.labels.schemas import LabelCreateSchema
+from app.features.labels.schemas import GetLabelsSchema, LabelCreateSchema
 from app.features.storage.enums import FileStorageEntity
 from app.features.storage.services import StorageService
 from app.features.users.models import Users
+
+LABELS_CACHE_KEY = "labels:user"
 
 
 class LabelsService:
@@ -29,6 +34,8 @@ class LabelsService:
         label_data: LabelCreateSchema,
         label_img: UploadFile | None = None,
     ):
+        cache_key = f"{LABELS_CACHE_KEY}:{user.user_id}"
+
         file_record = None
         label_id = uuid4()
 
@@ -118,25 +125,44 @@ class LabelsService:
         else:
             label_response.image_url = None
 
+        await delete_cache(cache_key)
+
         await self.db.commit()
-        logger.info("Label created | label_id={} user_id={}", label_id, user.user_id)
+
+        logger.debug("Label created | label_id={} user_id={}", label_id, user.user_id)
+
         return label_response
 
     async def get_labels(self, user: Users, limit: int = 20):
+        cache_key = f"{LABELS_CACHE_KEY}:{user.user_id}:limit:{limit}"
+
+        cached_data = await get_cache(cache_key=cache_key)
+
+        if cached_data is not None:
+            return SimpleNamespace(**cached_data)
+
         query = (
             select(Labels)
             .where(
                 Labels.is_deleted.is_(False),
                 or_(
                     Labels.user_id == user.user_id,
-                    Labels.ownership == LabelOwner.ADMIN,
-                    Labels.ownership == LabelOwner.SYSTEM,
+                    Labels.ownership.in_([LabelOwner.ADMIN, LabelOwner.SYSTEM]),
                 ),
             )
             .limit(limit)
         )
 
+        count_query = select(func.count(Labels.label_id)).where(
+            Labels.is_deleted.is_(False),
+            or_(
+                Labels.user_id == user.user_id,
+                Labels.ownership.in_([LabelOwner.ADMIN, LabelOwner.SYSTEM]),
+            ),
+        )
+
         labels = (await self.db.execute(query)).scalars().all()
+        total = (await self.db.execute(count_query)).scalar_one()
 
         for label in labels:
             if label.file_storage_id:
@@ -150,9 +176,17 @@ class LabelsService:
 
             self.db.expunge(label)
 
-        return {
-            "items": labels,
-        }
+        response = {"items": labels, "total": total}
+
+        response = GetLabelsSchema.model_validate(response).model_dump()
+
+        await set_cache(
+            cache_key=cache_key,
+            data=response,
+            ttl=settings.ASSET_TOKEN_EXPIRY_SECONDS,
+        )
+
+        return SimpleNamespace(**response)
 
     async def get_label(self, user: Users, label_id: UUID):
         try:
