@@ -311,11 +311,11 @@ class UserService:
                 file_storage_id=updated_user.profile_img,
                 entity_type=FileStorageEntity.PROFILE_IMG,
             )
-            updated_user.profile_img = await file_details.download_url
+            updated_user.profile_img = file_details.download_url
         else:
             updated_user.profile_img = ""
 
-        await set_cache(cache_key=cache_key, data=user_data)
+        await delete_cache(cache_key)
 
         await self.db.commit()
         return updated_user
@@ -347,8 +347,9 @@ class UserService:
                 detail=f"An error occurred while updating task: {str(e)}",
             )
 
-        cache_key = f"users:{user.user_id}"
-        await delete_cache(cache_key)
+        cache_key_id = f"users:{user.user_id}"
+        cache_key_email = f"users:{user.email}"
+        await delete_cache(cache_key_id, cache_key_email)
 
         await self.db.commit()
         return
@@ -801,7 +802,7 @@ class UserService:
         )
 
         try:
-            response = (await self.db.execute(deactivate_query)).scalar_one()
+            response = await self.db.execute(deactivate_query)
 
             if response is None:
                 raise HTTPException(
