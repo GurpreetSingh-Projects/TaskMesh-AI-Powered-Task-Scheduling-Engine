@@ -1,1 +1,1 @@
-from app.features.users.models import Users, UserSettings
+from app.features.users.models import UserDevices, Users, UserSettings
