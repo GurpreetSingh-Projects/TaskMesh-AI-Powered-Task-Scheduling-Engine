@@ -52,6 +52,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     environment: dev
+    env:
+      SSH_KEY: ${{ secrets.SSH_KEY }}
+      KNOWN_HOSTS: ${{ secrets.KNOWN_HOSTS }}
+      TARGET: ${{ secrets.SSH_USER }}@${{ secrets.HOST }}
 
     permissions:
       contents: read
@@ -65,11 +69,7 @@ jobs:
           audience: ${{secrets.AUDIENCE}}
           tags: tag:taskmesh-ci
 
-      - name: Deploy to VM
-        env:
-          SSH_KEY: ${{ secrets.SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.KNOWN_HOSTS }}
-          TARGET: ${{ secrets.SSH_USER }}@${{ secrets.HOST }}
+      - name: Prepare deployment directory
         run: |
           echo "${SSH_KEY}" > key
           chmod 600 key
@@ -78,7 +78,15 @@ jobs:
 
           ssh -i key -o UserKnownHostsFile=known_hosts -o StrictHostKeyChecking=yes "$TARGET" 'bash -s' << 'EOF'
             set -e
-            cd apps/taskmesh/taskmesh-backend/backend
+            mkdir -p apps/taskmesh/taskmesh-backend/backend
+
+          scp -i key -o UserKnownHostsFile=known_hosts -o StrictHostKeyChecking=yes docker-compose.yml << "$TARGET:~/apps/taskmesh/taskmesh-backend/backend/docker-compose.yml"
+
+      - name: Deploy to VM
+        run: |
+          ssh -i key -o UserKnownHostsFile=known_hosts -o StrictHostKeyChecking=yes "$TARGET" 'bash -s' << 'EOF'
+            set -e
+            cd ~/apps/taskmesh/taskmesh-backend/backend
             cp ../../.env/.dev.env .
             docker compose pull
             docker compose up -d --no-build
