@@ -34,9 +34,9 @@ from app.features.users.schemas import (
 
 
 class UserService:
-    def __init__(self, db: AsyncSession):
+    def __init__(self, s3_client, db: AsyncSession):
         self.db = db
-        self.storage_service = StorageService(db)
+        self.storage_service = StorageService(s3_client=s3_client, db=db)
         self.activity_service = ActivityService(db)
 
     # User functions
@@ -338,7 +338,7 @@ class UserService:
         cache_key = f"users:settings:{user_id}:get"
         cached_data = await get_cache(cache_key=cache_key)
 
-        if cached_data:
+        if cached_data is not None:
             return cached_data
 
         query = (
@@ -671,3 +671,54 @@ class UserService:
 
         await self.db.commit()
         return response
+
+    async def deactivate_user_device(self, user_device_id: UUID, user: Users):
+        deactivate_query = (
+            update(UserDevices)
+            .where(
+                UserDevices.user_device_id == user_device_id,
+                UserDevices.user_id == user.user_id,
+                UserDevices.is_deleted.is_(False),
+            )
+            .values(
+                is_deleted=True,
+                deleted_at=datetime.now(timezone.utc),
+                updated_by=user.user_id,
+            )
+        )
+
+        try:
+            response = (await self.db.execute(deactivate_query)).scalar_one()
+
+            if response is None:
+                raise HTTPException(
+                    status_code=404, detail="No user device found with the given id"
+                )
+
+        except HTTPException:
+            await self.db.rollback()
+            raise
+        except IntegrityError as e:
+            await self.db.rollback()
+            logger.exception(
+                "Integrity error on task deactivate | user_device_id={}, user_id={}, error={}",
+                user_device_id,
+                user.user_id,
+                e.orig,
+            )
+            raise HTTPException(
+                status_code=409, detail="An error occurred while updating user"
+            )
+        except Exception as e:
+            await self.db.rollback()
+            logger.exception(
+                "Exception on task deactivate | user_device_id={}, user_id={}, error={}",
+                user_device_id,
+                user.user_id,
+                e,
+            )
+            raise HTTPException(
+                status_code=500, detail="An error occurred while updating task"
+            )
+        await self.db.commit()
+        return
