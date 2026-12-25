@@ -1,6 +1,16 @@
 import { Text, TextProps } from "react-native";
 
-type TextVariant = "button" | "heading" | "subheading" | "title" | "body";
+type TextVariant =
+  | "button"
+  | "heading"
+  | "subheading"
+  | "title"
+  | "body"
+  | "cardTitle"
+  | "cardDescription"
+  | "label"
+  | "sectionTitle"
+  | "sectionSubtitle";
 
 type ThemeTextProps = TextProps & {
   className?: string;
@@ -13,6 +23,11 @@ const variantClasses: Record<TextVariant, string> = {
   subheading: "font-semibold! text-xl leading-tight",
   title: "font-semibold! text-base leading-normal",
   body: "font-medium text-sm leading-normal",
+  cardTitle: "font-semibold text-2xl leading-tight",
+  cardDescription: "font-medium leading-normal",
+  label: "font-normal text-xs",
+  sectionTitle: "text-lg font-bold tracking-tight text-ink",
+  sectionSubtitle: "text-xs text-steel",
 };
 
 const ThemeText = (props: ThemeTextProps) => {
