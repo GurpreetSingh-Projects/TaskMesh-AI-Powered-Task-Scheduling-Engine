@@ -1,0 +1,109 @@
+name: Taskmesh Backend Deploy
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "backend/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{github.actor}}
+          password: ${{secrets.GITHUB_TOKEN}}
+
+      - name: Generate Docker Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{github.repository}}-backend
+          tags: |
+            type=sha, format=long
+            type=raw, value=dev-latest
+
+      - name: Push Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: ${{steps.meta.outputs.tags}}
+          labels: ${{steps.meta.outputs.labels}}
+          cache-from: type=gha
+          cache-to: type=gha, mode=max
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      SSH_KEY: ${{ secrets.SSH_KEY }}
+      KNOWN_HOSTS: ${{ secrets.KNOWN_HOSTS }}
+      TARGET: ${{ secrets.SSH_USER }}@${{ secrets.HOST }}
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: backend/docker-compose.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Setup TailScale Access
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{secrets.OAUTH_CLIENT_ID}}
+          audience: ${{secrets.AUDIENCE}}
+          tags: tag:taskmesh-ci
+
+      - name: Prepare deployment directory
+        run: |
+          echo "${SSH_KEY}" > key
+          chmod 600 key
+
+          echo "${KNOWN_HOSTS}" > known_hosts
+
+          ssh -i key \
+          -o UserKnownHostsFile=known_hosts \
+          -o StrictHostKeyChecking=yes \
+          "$TARGET" \
+          'mkdir -p ~/apps/taskmesh/taskmesh-backend/backend'
+
+          scp -i key \
+          -o UserKnownHostsFile=known_hosts \
+          -o StrictHostKeyChecking=yes \
+          backend/docker-compose.yml \
+          "$TARGET:~/apps/taskmesh/taskmesh-backend/backend/docker-compose.yml"
+
+      - name: Deploy to VM
+        run: |
+          ssh -i key \
+          -o UserKnownHostsFile=known_hosts \
+          -o StrictHostKeyChecking=yes \
+          "$TARGET" 'bash -s' << 'EOF'
+            set -e
+            cd ~/apps/taskmesh/taskmesh-backend/backend
+            mkdir -p .env
+            cp ../../.env/.dev.env .env/
+            docker compose pull &&
+            docker compose up -d --no-build --remove-orphans
+          EOF

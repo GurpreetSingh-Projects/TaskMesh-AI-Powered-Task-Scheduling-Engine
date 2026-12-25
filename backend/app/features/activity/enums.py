@@ -1,5 +1,6 @@
 from enum import Enum
 
+
 class UserActivityType(str, Enum):
     PROFILE_CREATED = "PROFILE_CREATED"
     PROFILE_UPDATED = "PROFILE_UPDATED"
@@ -14,9 +15,10 @@ class UserActivityType(str, Enum):
     SUBTASK_DELETED = "SUBTASK_DELETED"
     SUBTASK_STATUS_UPDATED = "SUBTASK_STATUS_UPDATED"
     LABEL_ADDED = "LABEL_ADDED"
-    # NI 
+    # NI
     NOTIFICATION_SETTINGS_UPDATED = "NOTIFICATION_SETTINGS_UPDATED"
-    OTHER= "OTHER"
+    OTHER = "OTHER"
+
 
 class ActivityEntityType(str, Enum):
     USERS = "USERS"

@@ -2,13 +2,16 @@ name: taskmesh-ai
 
 services:
   api:
-    build: .
+    image: ghcr.io/gurpreetsingh-projects/taskmesh-ai-powered-task-scheduling-engine-backend:dev-latest
     container_name: taskmesh-api
     ports:
-      - "10000:10000"
+      - "8000:10000"
     env_file:
-      - .env
+      - .env/.dev.env
     restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
 
   redis:
     image: redis:7-alpine

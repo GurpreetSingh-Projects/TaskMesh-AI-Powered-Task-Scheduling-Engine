@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import UUID
@@ -5,9 +6,9 @@ from uuid import UUID
 from fastapi import HTTPException, UploadFile
 from loguru import logger
 from pydantic import EmailStr
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -19,9 +20,13 @@ from app.features.activity.services import ActivityService
 from app.features.storage.enums import FileStorageEntity
 from app.features.storage.models import FileStorage
 from app.features.storage.services import StorageService
-from app.features.users.models import Users, UserSettings
+from app.features.users.models import UserDevices, Users, UserSettings
 from app.features.users.schemas import (
+    UserDeviceCreateRequestSchema,
+    UserDeviceReadResponseSchema,
+    UserDeviceUpdateRequestSchema,
     UserEditRequestSchema,
+    UserReadResponseSchema,
     UserSettingsCreateRequestSchema,
     UserSettingsEditRequestSchema,
     UserSettingsReadResponseSchema,
@@ -34,6 +39,7 @@ class UserService:
         self.storage_service = StorageService(db)
         self.activity_service = ActivityService(db)
 
+    # User functions
     async def get_user_details(
         self,
         email: EmailStr | None = None,
@@ -262,6 +268,7 @@ class UserService:
         await self.db.commit()
         return
 
+    # User Settings functions
     async def create_user_settings(
         self,
         user: Users,
@@ -328,22 +335,23 @@ class UserService:
         return user_settings
 
     async def get_user_settings(self, user_id: UUID):
-        # cache_key = f"users:settings:{user_id}:get"
-        # cached_data = await get_cache(cache_key=cache_key)
+        cache_key = f"users:settings:{user_id}:get"
+        cached_data = await get_cache(cache_key=cache_key)
 
-        # if cached_data:
-        #     return cached_data
+        if cached_data:
+            return cached_data
 
         query = (
-            select(UserSettings).where(
+            select(UserSettings)
+            .where(
                 UserSettings.is_deleted.is_(False),
                 or_(
                     UserSettings.user_id == user_id,
                     UserSettings.user_id.is_(None),
                 ),
             )
-            # .order_by(UserSettings.user_id.is_(None))
-            # .limit(1)
+            .order_by(UserSettings.user_id.is_(None))
+            .limit(1)
         )
 
         try:
@@ -360,6 +368,7 @@ class UserService:
                 status_code=500, detail="An error occurred while getting user settings"
             )
 
+        await set_cache(cache_key=cache_key, data=user_settings)
         return user_settings
 
     async def update_user_settings(
@@ -491,3 +500,174 @@ class UserService:
         await self.db.commit()
         logger.info("Deactivated user settings for user: {}", user.user_id)
         return
+
+    # User Devices functions
+
+    async def create_user_device(
+        self,
+        device_data: UserDeviceCreateRequestSchema,
+        metadata: dict,
+        ip_address: str | None,
+        user: Users,
+    ):
+        device_data = {
+            **device_data.model_dump(exclude_unset=True),
+            **metadata,
+            "ip_address": ip_address,
+        }
+
+        insert_query = (
+            insert(UserDevices)
+            .values(
+                user_id=user.user_id,
+                created_by=user.user_id,
+                updated_by=user.user_id,
+                **device_data,
+            )
+            .returning(UserDevices)
+        )
+
+        try:
+            user_device = (await self.db.execute(insert_query)).scalar_one_or_none()
+
+            await self.db.commit()
+            return user_device
+
+        except IntegrityError as e:
+            await self.db.rollback()
+            logger.exception(
+                "Device registration failed | device_id={}, user_id={}",
+                device_data.get("device_id"),
+                user.user_id,
+            )
+
+            raise HTTPException(
+                status_code=409,
+                detail="Device registration failed due to a duplicate or invalid value.",
+            )
+
+        except Exception as e:
+            await self.db.rollback()
+            logger.exception(
+                "Device registration failed | device_id={}, user_id={}",
+                device_data.device_id,
+                user.user_id,
+            )
+            raise HTTPException(
+                status_code=500,
+                detail="An error occurred while registering the device.",
+            )
+
+    async def get_user_devices(
+        self,
+        user: Users,
+        limit: int = 1,
+        offset: int = 0,
+    ):
+        query = (
+            select(UserDevices)
+            .where(
+                UserDevices.user_id == user.user_id,
+                UserDevices.is_deleted.is_(False),
+                UserDevices.deleted_at.is_(None),
+            )
+            .order_by(UserDevices.last_seen_at.desc())
+            .offset(offset)
+            .limit(limit)
+        )
+
+        count_query = select(func.count(UserDevices.user_id)).where(
+            UserDevices.user_id == user.user_id,
+            UserDevices.is_deleted.is_(False),
+            UserDevices.deleted_at.is_(None),
+        )
+
+        try:
+            user_devices = (await self.db.execute(query)).scalars().all()
+            user_devices_count = (
+                await self.db.execute(count_query)
+            ).scalar_one_or_none()
+
+            has_more = offset + len(user_devices) < user_devices_count
+            page = (offset // limit) + 1
+            total_pages = math.ceil(user_devices_count / limit)
+
+        except SQLAlchemyError:
+            logger.exception(
+                "Failed to fetch user devices | user_id=%s",
+                user.user_id,
+            )
+            raise
+
+        return {
+            "items": user_devices,
+            "limit": limit,
+            "offset": offset,
+            "has_more": has_more,
+            "total_tasks": user_devices_count,
+            "page": page,
+            "total_pages": total_pages,
+        }
+
+    async def update_user_device(
+        self,
+        user_device_id: UUID,
+        device_data: UserDeviceCreateRequestSchema,
+        user: Users,
+    ):
+        device_data = device_data.model_dump(exclude_unset=True, exclude_none=True)
+
+        if not device_data:
+            raise HTTPException(
+                status_code=400, detail="Invalid update device data provided"
+            )
+
+        device_data["updated_by"] = user.user_id
+
+        update_query = (
+            update(UserDevices)
+            .where(
+                UserDevices.user_device_id == user_device_id,
+                UserDevices.user_id == user.user_id,
+                UserDevices.is_deleted.is_(False),
+            )
+            .values(**device_data)
+            .returning(UserDevices)
+        )
+
+        try:
+            response = (await self.db.execute(update_query)).scalar_one()
+
+            if response is None:
+                raise HTTPException(
+                    status_code=404, detail="No user device found with the given id"
+                )
+
+        except HTTPException:
+            await self.db.rollback()
+            raise
+        except IntegrityError as e:
+            await self.db.rollback()
+            logger.warning(
+                "Integrity error on task update | user_device_id={}, user_id={}, error={}",
+                user_device_id,
+                user.user_id,
+                e.orig,
+            )
+            raise HTTPException(
+                status_code=409, detail="An error occurred while updating user"
+            )
+        except Exception as e:
+            await self.db.rollback()
+            logger.warning(
+                "Exception on task update | user_device_id={}, user_id={}, error={}",
+                user_device_id,
+                user.user_id,
+                e,
+            )
+            raise HTTPException(
+                status_code=500, detail="An error occurred while updating task"
+            )
+
+        await self.db.commit()
+        return response
