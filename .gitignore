@@ -12,7 +12,6 @@ wheels/
 # Virtual environments
 .venv
 
-.env*
 alembic.ini
 
 
@@ -49,8 +48,9 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env*.local
+# secrets
+secrets/
+*env
 
 # typescript
 *.tsbuildinfo
@@ -62,3 +62,5 @@ app-example
 /android
 
 *.excalidraw
+*.dump
+*.sql

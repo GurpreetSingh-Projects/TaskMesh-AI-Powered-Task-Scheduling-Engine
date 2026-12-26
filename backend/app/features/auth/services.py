@@ -27,10 +27,10 @@ from app.features.users.services import UserService
 
 
 class AuthService:
-    def __init__(self, db: AsyncSession):
+    def __init__(self, s3_client, db: AsyncSession):
         self.db = db
-        self.user_service = UserService(db)
-        self.storage_service = StorageService(db)
+        self.user_service = UserService(s3_client=s3_client, db=db)
+        self.storage_service = StorageService(s3_client=s3_client, db=db)
         self.activity_service = ActivityService(db)
 
     async def create_user(

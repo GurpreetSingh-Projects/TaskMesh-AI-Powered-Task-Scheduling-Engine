@@ -42,9 +42,9 @@ from app.features.users.models import Users
 
 
 class TaskService:
-    def __init__(self, db: AsyncSession):
+    def __init__(self, s3_client, db: AsyncSession):
         self.db = db
-        self.storage_service = StorageService(db)
+        self.storage_service = StorageService(s3_client=s3_client, db=db)
         self.activity_service = ActivityService(db)
 
     async def create_task(
@@ -291,11 +291,15 @@ class TaskService:
 
         for task in tasks:
             if task.file_storage_id:
-                file_details = await self.storage_service.get_file_details(
-                    file_storage_id=task.file_storage_id,
-                    entity_type=FileStorageEntity.TASK,
-                )
-                task.image_url = file_details.download_url
+                # this is what is slowing down all the queries
+
+                # file_details = await self.storage_service.get_file_details(
+                #     file_storage_id=task.file_storage_id,
+                #     entity_type=FileStorageEntity.TASK,
+                # )
+                # task.image_url = file_details.download_url
+
+                task.image_url = None
             else:
                 task.image_url = None
 

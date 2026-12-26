@@ -3,7 +3,7 @@ import { ExpoConfig } from "expo/config";
 const config: ExpoConfig = {
   name: "TaskMesh AI",
   slug: "taskmesh-ai",
-  version: "1.0.11",
+  version: "1.0.13",
   orientation: "portrait",
   icon: "./assets/images/taskmesh-logo.png",
   scheme: "taskmesh",
@@ -48,25 +48,15 @@ const config: ExpoConfig = {
         faceIDPermission: "Allow TaskMesh AI access to store securely",
       },
     ],
-    [
-      "react-native-edge-to-edge",
-      {
-        android: {
-          parentTheme: "Default",
-          enforceNavigationBarContrast: true,
-        },
-      },
-    ],
     "expo-font",
     "expo-image",
     "expo-status-bar",
-    "react-native-edge-to-edge",
     [
       "expo-build-properties",
       {
         android: {
-          compileSdkVersion: 36,
-          targetSdkVersion: 36,
+          compileSdkVersion: 37,
+          targetSdkVersion: 37,
           minSdkVersion: 30,
         },
       },

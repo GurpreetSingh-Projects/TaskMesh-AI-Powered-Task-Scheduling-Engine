@@ -1,15 +1,12 @@
-name: Stage Mobile debug APK flow test
+name: Stage Mobile debug APK
 on:
-  pull_request:
+  push:
     branches: [stage]
-    types: [closed]
     paths:
       - "mobile/**"
-      - ".github/workflows/**"
 
 jobs:
   build:
-    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
 
     permissions:
@@ -51,23 +48,39 @@ jobs:
       - name: Write .env
         run: echo "${{secrets.ENV_FILE}}" > .env
 
+      - name: Extract App Details
+        id: app-version
+        run: |
+          CONFIG=$(pnpm exec expo config --json)
+          echo "name=$(echo "$CONFIG" | jq -r '.name')" >> "$GITHUB_OUTPUT"
+          echo "slug=$(echo "$CONFIG" | jq -r '.slug')" >> "$GITHUB_OUTPUT"
+          echo "version=$(echo "$CONFIG" | jq -r '.version')" >> "$GITHUB_OUTPUT"
+
       - name: Build Debug apk
-        run: pnpm exec eas-cli@latest build --profile debug --platform android --local --non-interactive --output taskmesh-debug.apk
+        env:
+          APP_VERSION: ${{ steps.app-version.outputs.version }}
+          APP_SLUG: ${{ steps.app-version.outputs.slug }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: pnpm dlx eas-cli@latest build --profile debug --platform android --local --non-interactive --output ${APP_SLUG}-${APP_VERSION}-${{ github.ref_name }}-debug.apk
 
       - name: Build Preview apk
-        run: pnpm exec eas-cli@latest build --profile preview --platform android --local --non-interactive --output taskmesh-preview.apk
-
         env:
+          APP_VERSION: ${{ steps.app-version.outputs.version }}
+          APP_SLUG: ${{ steps.app-version.outputs.slug }}
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-
-      - name: Extract App version
-        run:
+        run: pnpm dlx eas-cli@latest build --profile preview --platform android --local --non-interactive --output ${APP_SLUG}-${APP_VERSION}-${{ github.ref_name }}-preview.apk
 
       - name: Publish GitHub Release
-        run: |
-          gh release create "stage-${{ github.run_number }}" \
-            taskmesh-debug.apk \
-            --title "Stage debug build #${{ github.run_number }}" \
-            --notes "Commit: ${{ github.sha }}"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_NAME: ${{ steps.app-version.outputs.name }}
+          APP_VERSION: ${{ steps.app-version.outputs.version }}
+          APP_SLUG: ${{ steps.app-version.outputs.slug }}
+          GH_REF: ${{ github.ref_name }}
+        run: |
+          gh release create "${APP_SLUG}-${{github.ref_name}}-v${APP_VERSION}-${{github.run_number}}" \
+            "${APP_SLUG}-${APP_VERSION}-${GH_REF}-debug.apk" \
+            "${APP_SLUG}-${APP_VERSION}-${GH_REF}-preview.apk" \
+            --title "${APP_NAME}-${GH_REF}-v${APP_VERSION}" \
+            --notes "Commit: ${{ github.sha }}" \
+            --latest=true
