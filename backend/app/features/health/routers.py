@@ -4,7 +4,7 @@ from app.core.dependencies import require_roles
 from app.features.health.dependencies import get_health_service
 from app.features.health.services import HealthService
 
-health_router = APIRouter(prefix="/users", tags=["Health"])
+health_router = APIRouter(prefix="/health", tags=["Health"])
 
 
 @health_router.api_route(
