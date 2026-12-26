@@ -15,9 +15,9 @@ async def set_cache(cache_key: str, data: Any, ttl: int | None = None) -> None:
 
     try:
         ttl = ttl or settings.CACHE_TTL + random.randint(0, 90)
-        to_cache_data = to_json(data)
-
-        await redis_client.set(name=cache_key, value=to_cache_data, ex=ttl)
+        if cache_key:
+            to_cache_data = to_json(data)
+            await redis_client.set(name=cache_key, value=to_cache_data, ex=ttl)
     except Exception as e:
         logger.opt(exception=True, depth=1).error(
             "Redis cache write failed: err={} cache_key={} ttl={}",
