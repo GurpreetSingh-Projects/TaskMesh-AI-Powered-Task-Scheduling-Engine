@@ -36,7 +36,7 @@ class AuthService:
     async def create_user(
         self, email: EmailStr, password: str, profile_img: UploadFile | None
     ):
-        user = await self.user_service.get_user_details(email=email, silent_mode=True)
+        user = await self.user_service.get_user_details_by_email(email)
 
         if user:
             if not user.is_deleted and user.deleted_at is None:
@@ -118,39 +118,32 @@ class AuthService:
                 status_code=500, detail="Something went wrong while creating the user"
             )
 
-    # async def get_current_user(self, token: str = Depends(oauth2_scheme)):
-    #     payload = decode_token(token)
-    #     if not payload or not payload.sub:
-    #         raise HTTPException(status_code=401, detail="Invalid or expired token")
-
-    #     user = await self.user_service.get_user_details(user_id= UUID(payload.sub))
-    #     return user
-
     async def require_roles(self, allowed_roles: list[UserRoles], token: str):
         payload = decode_token(token)
         if not payload or not payload.sub:
             raise HTTPException(status_code=401, detail="Invalid or expired token")
 
-        current_user = await self.user_service.get_user_details(
-            user_id=UUID(payload.sub)
-        )
+        current_user = await self.user_service.get_user_details_by_id(UUID(payload.sub))
 
-        if current_user.role not in allowed_roles:
-            logger.warning(
-                "403 forbidden: user_id={} role={} allowed={}",
-                current_user.user_id,
-                current_user.role,
-                [role.value for role in allowed_roles],
-            )
-            raise HTTPException(
-                status_code=403,
-                detail="You don't have permission to perform this action.",
-            )
+        if current_user is not None:
+            if current_user.role not in allowed_roles:
+                logger.warning(
+                    "403 forbidden: user_id={} role={} allowed={}",
+                    current_user.user_id,
+                    current_user.role,
+                    [role.value for role in allowed_roles],
+                )
+                raise HTTPException(
+                    status_code=403,
+                    detail="You don't have permission to perform this action.",
+                )
+        else:
+            raise HTTPException(status_code=404, detail="User not found")
 
         return current_user
 
     async def login_user(self, user_details: UserLoginRequestSchema):
-        user = await self.user_service.get_user_details(user_details.email)
+        user = await self.user_service.get_user_details(email=user_details.email)
 
         if user.is_deleted and user.deleted_at is not None:
             raise HTTPException(
@@ -183,7 +176,11 @@ class AuthService:
         if result.sub is None:
             raise HTTPException(status_code=401, detail="Invalid or expired token")
 
-        user = await self.user_service.get_user_details(user_id=UUID(result.sub))
+        user = await self.user_service.get_user_details_by_id(UUID(result.sub))
+
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
         return {
             "message": "User token refreshed successfully",
             "user": user,
@@ -198,9 +195,7 @@ class AuthService:
         }
 
     async def reactivate_user(self, user_details: UserLoginRequestSchema):
-        user = await self.user_service.get_user_details(
-            user_details.email, silent_mode=True
-        )
+        user = await self.user_service.get_user_details_by_email(user_details.email)
 
         if not user:
             raise HTTPException(

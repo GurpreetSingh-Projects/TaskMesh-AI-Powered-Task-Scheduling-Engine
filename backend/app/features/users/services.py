@@ -1,7 +1,7 @@
 import math
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException, UploadFile
 from loguru import logger
@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.core.redis import delete_cache, get_cache, set_cache
+from app.core.redis import delete_cache, delete_cache_pattern, get_cache, set_cache
 from app.core.utils import hash_password
 from app.features.activity.enums import ActivityEntityType, UserActivityType
 from app.features.activity.schemas import UserActivityCreateRequestSchema
@@ -23,6 +23,7 @@ from app.features.storage.services import StorageService
 from app.features.users.models import UserDevices, Users, UserSettings
 from app.features.users.schemas import (
     UserDeviceCreateRequestSchema,
+    UserDeviceReadResponseItemSchema,
     UserDeviceReadResponseSchema,
     UserDeviceUpdateRequestSchema,
     UserEditRequestSchema,
@@ -46,23 +47,49 @@ class UserService:
         user_id: UUID | None = None,
         silent_mode: bool = False,
     ):
-        cache_key = ""
         try:
             if not email and not user_id:
                 raise HTTPException(
                     status_code=400, detail="Either email or user_id must be provided"
                 )
 
-            conditions = []
             if user_id:
-                conditions.append(Users.user_id == user_id)
-                cache_key = f"users:{user_id}:get"
-            if email:
-                conditions.append(Users.email == email)
+                user = await self.get_user_details_by_id(user_id)
+            else:
+                user = await self.get_user_details_by_email(email)
 
+            if not user:
+                if not silent_mode:
+                    raise HTTPException(status_code=404, detail="User not found")
+                return None
+
+            user_settings = await self.get_user_settings(user_id=user.user_id)
+
+            if user.storage_key:
+                user.profile_img = await self.storage_service.get_signed_asset_url(
+                    user.storage_key
+                )
+
+            user.user_settings = UserSettingsReadResponseSchema.model_validate(
+                user_settings
+            ).model_dump()
+
+            return user
+        except HTTPException:
+            raise
+        except Exception:
+            logger.exception(f"Failed to retrieve user details:")
+            raise
+
+    async def get_user_details_by_id(
+        self,
+        user_id: UUID,
+    ):
+        cache_key = f"users:{user_id}"
+        try:
             cached_details = await get_cache(cache_key)
 
-            if user_id is not None and cached_details:
+            if cached_details:
                 return SimpleNamespace(**cached_details)
 
             query = (
@@ -90,9 +117,13 @@ class UserService:
                         Users.profile_img == FileStorage.file_storage_id,
                         Users.user_id == FileStorage.entity_id,
                         FileStorage.entity_type == FileStorageEntity.PROFILE_IMG,
+                        FileStorage.is_deleted.is_(False),
                     ),
                 )
-                .where(*conditions)
+                .where(
+                    Users.user_id == user_id,
+                    Users.is_deleted.is_(False),
+                )
                 .limit(1)
             )
 
@@ -101,24 +132,73 @@ class UserService:
             user = (await self.db.execute(query)).mappings().one_or_none()
 
             if not user:
-                if not silent_mode:
-                    raise HTTPException(status_code=404, detail="User not found")
                 return None
 
-            user_settings = await self.get_user_settings(user_id=user.user_id)
+            user_data = dict(user)
 
-            user = SimpleNamespace(**user)
+            await set_cache(cache_key=cache_key, data=user_data)
 
-            if user.storage_key:
-                user.profile_img = await self.storage_service.get_signed_asset_url(
-                    user.storage_key
+            return user
+        except HTTPException:
+            raise
+        except Exception:
+            logger.exception(f"Failed to retrieve user details:")
+            raise
+
+    async def get_user_details_by_email(
+        self,
+        email: EmailStr,
+    ):
+        cache_key = f"users:{email}"
+        try:
+            cached_details = await get_cache(cache_key)
+
+            if cached_details:
+                return SimpleNamespace(**cached_details)
+
+            query = (
+                select(
+                    Users.user_id,
+                    Users.full_name,
+                    Users.email,
+                    Users.profile_img,
+                    Users.hashed_pswd,
+                    Users.role,
+                    Users.is_profile_completed,
+                    Users.is_onboarding_completed,
+                    Users.is_deleted,
+                    Users.deleted_at,
+                    Users.created_by,
+                    Users.updated_by,
+                    Users.created_at,
+                    Users.updated_at,
+                    Users.version_number,
+                    FileStorage.storage_key,
                 )
+                .outerjoin(
+                    FileStorage,
+                    and_(
+                        Users.profile_img == FileStorage.file_storage_id,
+                        Users.user_id == FileStorage.entity_id,
+                        FileStorage.entity_type == FileStorageEntity.PROFILE_IMG,
+                        FileStorage.is_deleted.is_(False),
+                    ),
+                )
+                .where(
+                    Users.email == email,
+                    Users.is_deleted.is_(False),
+                )
+                .limit(1)
+            )
 
-            user.user_settings = UserSettingsReadResponseSchema.model_validate(
-                user_settings
-            ).model_dump()
+            logger.debug("Redis Cache MISS: Fetching user details from database")
 
-            user_data = vars(user)
+            user = (await self.db.execute(query)).mappings().one_or_none()
+
+            if not user:
+                return None
+
+            user_data = dict(user)
 
             await set_cache(cache_key=cache_key, data=user_data)
 
@@ -136,7 +216,7 @@ class UserService:
         profile_img: UploadFile | None = None,
     ):
         file_record = None
-        cache_key = f"users:{user.user_id}:get"
+        cache_key = f"users:{user.user_id}"
 
         if user_data is not None:
             user_data = user_data.model_dump(exclude_unset=True, exclude_none=True)
@@ -262,7 +342,7 @@ class UserService:
                 detail=f"An error occurred while updating task: {str(e)}",
             )
 
-        cache_key = f"users:{user.user_id}:get"
+        cache_key = f"users:{user.user_id}"
         await delete_cache(cache_key)
 
         await self.db.commit()
@@ -281,7 +361,7 @@ class UserService:
                 status_code=400, detail="Invalid settings details provided"
             )
 
-        cache_key = f"users:settings:{user.user_id}:get"
+        cache_key = f"users:settings:{user.user_id}"
 
         insert_query = (
             insert(UserSettings)
@@ -335,7 +415,7 @@ class UserService:
         return user_settings
 
     async def get_user_settings(self, user_id: UUID):
-        cache_key = f"users:settings:{user_id}:get"
+        cache_key = f"users:settings:{user_id}"
         cached_data = await get_cache(cache_key=cache_key)
 
         if cached_data is not None:
@@ -355,7 +435,7 @@ class UserService:
         )
 
         try:
-            user_settings = (await self.db.execute(query)).scalars().first()
+            user_settings = (await self.db.execute(query)).scalar_one_or_none()
 
             if user_settings is None:
                 raise HTTPException(status_code=404, detail="User settings not found")
@@ -367,6 +447,10 @@ class UserService:
             raise HTTPException(
                 status_code=500, detail="An error occurred while getting user settings"
             )
+
+        user_settings = UserSettingsReadResponseSchema.model_validate(
+            user_settings
+        ).model_dump(mode="json")
 
         await set_cache(cache_key=cache_key, data=user_settings)
         return user_settings
@@ -387,7 +471,7 @@ class UserService:
                 status_code=400, detail="Invalid settings details provided"
             )
 
-        cache_key = f"users:settings:{user.user_id}:get"
+        cache_key = f"users:settings:{user.user_id}"
 
         update_query = (
             update(UserSettings)
@@ -510,10 +594,14 @@ class UserService:
         ip_address: str | None,
         user: Users,
     ):
+        user_device_id = uuid4()
+        # cache_key = f"users:{user.user_id}:device:{user_device_id}"
+
         device_data = {
+            "user_device_id": user_device_id,
+            "ip_address": ip_address,
             **device_data.model_dump(exclude_unset=True),
             **metadata,
-            "ip_address": ip_address,
         }
 
         insert_query = (
@@ -530,10 +618,7 @@ class UserService:
         try:
             user_device = (await self.db.execute(insert_query)).scalar_one_or_none()
 
-            await self.db.commit()
-            return user_device
-
-        except IntegrityError as e:
+        except IntegrityError:
             await self.db.rollback()
             logger.exception(
                 "Device registration failed | device_id={}, user_id={}",
@@ -546,7 +631,7 @@ class UserService:
                 detail="Device registration failed due to a duplicate or invalid value.",
             )
 
-        except Exception as e:
+        except Exception:
             await self.db.rollback()
             logger.exception(
                 "Device registration failed | device_id={}, user_id={}",
@@ -558,12 +643,28 @@ class UserService:
                 detail="An error occurred while registering the device.",
             )
 
+        # user_device = UserDeviceReadResponseItemSchema.model_validate(
+        #     user_device
+        # ).model_dump(mode="json")
+        # await set_cache(cache_key=cache_key, data=user_device)
+        await delete_cache_pattern(pattern=f"users:{user.user_id}:devices*")
+
+        await self.db.commit()
+        return user_device
+
     async def get_user_devices(
         self,
         user: Users,
         limit: int = 1,
         offset: int = 0,
     ):
+        cache_key = f"users:{user.user_id}:devices:limit:{limit}:offset:{offset}"
+
+        cached_data = await get_cache(cache_key=cache_key)
+
+        if cached_data is not None:
+            return SimpleNamespace(**cached_data)
+
         query = (
             select(UserDevices)
             .where(
@@ -599,7 +700,7 @@ class UserService:
             )
             raise
 
-        return {
+        response = {
             "items": user_devices,
             "limit": limit,
             "offset": offset,
@@ -608,6 +709,13 @@ class UserService:
             "page": page,
             "total_pages": total_pages,
         }
+
+        response = UserDeviceReadResponseSchema.model_validate(response).model_dump(
+            mode="json"
+        )
+        await set_cache(cache_key=cache_key, data=response)
+
+        return response
 
     async def update_user_device(
         self,
@@ -720,5 +828,6 @@ class UserService:
             raise HTTPException(
                 status_code=500, detail="An error occurred while updating task"
             )
+        await delete_cache_pattern(pattern=f"users:{user.user_id}:devices*")
         await self.db.commit()
         return

@@ -131,6 +131,8 @@ class UserDeviceCreateRequestSchema(UserDeviceBaseSchema):
 
 
 class UserDeviceReadResponseItemSchema(UserDeviceBaseSchema):
+    model_config = ConfigDict(from_attributes=True)
+
     user_device_id: UUID
     device_id: str
     user_id: UUID | None
