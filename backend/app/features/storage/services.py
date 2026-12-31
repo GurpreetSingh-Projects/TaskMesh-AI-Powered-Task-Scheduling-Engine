@@ -118,14 +118,14 @@ class StorageService:
                     ContentType=file.content_type,
                 )
 
-                logger.opt(depth=1).debug(
-                    "File uploaded to storage successfully | storage_key={} "
-                    "filename={} size={} user_id={}",
-                    storage_key,
-                    file.filename,
-                    len(file_bytes),
-                    user.user_id,
-                )
+                # logger.opt(depth=1).debug(
+                #     "File uploaded to storage successfully | storage_key={} "
+                #     "filename={} size={} user_id={}",
+                #     storage_key,
+                #     file.filename,
+                #     len(file_bytes),
+                #     user.user_id,
+                # )
 
             except Exception as e:
                 logger.opt(exception=True, depth=1).error(
@@ -165,15 +165,15 @@ class StorageService:
 
             await self.db.commit()
 
-            logger.opt(depth=1).debug(
-                "File record created successfully | file_storage_id={} "
-                "storage_key={} entity_type={} entity_id={} user_id={}",
-                file_record.file_storage_id,
-                storage_key,
-                entity_type,
-                entity_id,
-                user.user_id,
-            )
+            # logger.opt(depth=1).debug(
+            #     "File record created successfully | file_storage_id={} "
+            #     "storage_key={} entity_type={} entity_id={} user_id={}",
+            #     file_record.file_storage_id,
+            #     storage_key,
+            #     entity_type,
+            #     entity_id,
+            #     user.user_id,
+            # )
 
             return {
                 "item": file_record,
@@ -229,12 +229,12 @@ class StorageService:
 
             file.download_url = await self.get_signed_asset_url(file.storage_key)
 
-            logger.opt(depth=1).debug(
-                "File details retrieved successfully | file_storage_id={} "
-                "entity_type={}",
-                file_storage_id,
-                entity_type,
-            )
+            # logger.opt(depth=1).debug(
+            #     "File details retrieved successfully | file_storage_id={} "
+            #     "entity_type={}",
+            #     file_storage_id,
+            #     entity_type,
+            # )
 
             return file
 
@@ -286,11 +286,11 @@ class StorageService:
 
             await self.db.commit()
 
-            logger.opt(depth=1).debug(
-                "File deactivated successfully | file_storage_id={} user_id={}",
-                file_storage_id,
-                user.user_id,
-            )
+            # logger.opt(depth=1).debug(
+            #     "File deactivated successfully | file_storage_id={} user_id={}",
+            #     file_storage_id,
+            #     user.user_id,
+            # )
 
         except HTTPException:
             await self.db.rollback()
@@ -350,11 +350,11 @@ class StorageService:
 
             await self.db.commit()
 
-            logger.opt(depth=1).debug(
-                "File reactivated successfully | file_storage_id={} user_id={}",
-                file_storage_id,
-                user.user_id,
-            )
+            # logger.opt(depth=1).debug(
+            #     "File reactivated successfully | file_storage_id={} user_id={}",
+            #     file_storage_id,
+            #     user.user_id,
+            # )
 
             return {
                 "item": reactivated_file,
@@ -395,10 +395,10 @@ class StorageService:
                 ExpiresIn=settings.ASSET_TOKEN_EXPIRY_SECONDS,
             )
 
-            logger.opt(depth=1).debug(
-                "Signed asset URL generated successfully | storage_key={}",
-                storage_key,
-            )
+            # logger.opt(depth=1).debug(
+            #     "Signed asset URL generated successfully | storage_key={}",
+            #     storage_key,
+            # )
 
             return signed_url
 
