@@ -41,45 +41,6 @@ class UserService:
         self.activity_service = ActivityService(db)
 
     # User functions
-    async def get_user_details(
-        self,
-        email: EmailStr | None = None,
-        user_id: UUID | None = None,
-        silent_mode: bool = False,
-    ):
-        try:
-            if not email and not user_id:
-                raise HTTPException(
-                    status_code=400, detail="Either email or user_id must be provided"
-                )
-
-            if user_id:
-                user = await self.get_user_details_by_id(user_id)
-            else:
-                user = await self.get_user_details_by_email(email)
-
-            if not user:
-                if not silent_mode:
-                    raise HTTPException(status_code=404, detail="User not found")
-                return None
-
-            user_settings = await self.get_user_settings(user_id=user.user_id)
-
-            if user.storage_key:
-                user.profile_img = await self.storage_service.get_signed_asset_url(
-                    user.storage_key
-                )
-
-            user.user_settings = UserSettingsReadResponseSchema.model_validate(
-                user_settings
-            ).model_dump()
-
-            return user
-        except HTTPException:
-            raise
-        except Exception:
-            logger.exception(f"Failed to retrieve user details:")
-            raise
 
     async def get_user_details_by_id(
         self,
@@ -138,7 +99,7 @@ class UserService:
 
             await set_cache(cache_key=cache_key, data=user_data)
 
-            return user
+            return SimpleNamespace(**user_data)
         except HTTPException:
             raise
         except Exception:
@@ -202,11 +163,57 @@ class UserService:
 
             await set_cache(cache_key=cache_key, data=user_data)
 
-            return user
+            return SimpleNamespace(**user_data)
         except HTTPException:
             raise
         except Exception:
             logger.exception(f"Failed to retrieve user details:")
+            raise
+
+    async def get_user_details(
+        self,
+        email: EmailStr | None = None,
+        user_id: UUID | None = None,
+        silent_mode: bool = False,
+    ):
+        try:
+            if not email and not user_id:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Either email or user_id must be provided",
+                )
+
+            user = (
+                await self.get_user_details_by_id(user_id)
+                if user_id
+                else await self.get_user_details_by_email(email)
+            )
+
+            if not user:
+                if not silent_mode:
+                    raise HTTPException(status_code=404, detail="User not found")
+                return None
+
+            user_settings = await self.get_user_settings(user_id=user.user_id)
+
+            if user.storage_key:
+                try:
+                    user.profile_img = await self.storage_service.get_signed_asset_url(
+                        user.storage_key
+                    )
+                except Exception:
+                    logger.exception("Failed to generate profile image URL")
+
+            user.user_settings = UserSettingsReadResponseSchema.model_validate(
+                user_settings
+            ).model_dump()
+
+            return user
+
+        except HTTPException:
+            raise
+        except Exception:
+            logger.exception("Failed to retrieve user details")
             raise
 
     async def edit_user(
@@ -304,9 +311,7 @@ class UserService:
                 file_storage_id=updated_user.profile_img,
                 entity_type=FileStorageEntity.PROFILE_IMG,
             )
-            updated_user.profile_img = await self.storage_service.get_signed_asset_url(
-                file_details.storage_key
-            )
+            updated_user.profile_img = await file_details.download_url
         else:
             updated_user.profile_img = ""
 
