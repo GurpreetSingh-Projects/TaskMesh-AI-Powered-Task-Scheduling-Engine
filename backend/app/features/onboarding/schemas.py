@@ -7,8 +7,6 @@ from app.features.onboarding.enums import OnboardingQuestionType
 
 
 class QuestionnaireOptionSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
     title: str
     description: str | None = None
     option_order: int
@@ -29,6 +27,8 @@ class OnboardingQuestionnaireRequestSchema(BaseModel):
 
 
 class OnboardingQuestionnaireItemSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     onboarding_question_id: UUID
     title: str
     description: str | None = None
