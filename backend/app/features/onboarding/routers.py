@@ -104,7 +104,7 @@ async def add_onboarding_questions_response(
 
 @router.get(
     "/responses",
-    response_model=list[OnboardingResponsesSchema],
+    response_model=OnboardingResponsesSchema,
     summary="Get Onboarding Responses for user",
     description="Retrieve the onboarding responses",
 )

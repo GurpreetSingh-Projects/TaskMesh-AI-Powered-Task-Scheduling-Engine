@@ -112,9 +112,7 @@ class TaskService:
                 file_storage_id=response.file_storage_id,
                 entity_type=FileStorageEntity.TASK,
             )
-            response.image_url = await self.storage_service.get_signed_asset_url(
-                storage_key=file_details.storage_key
-            )
+            response.image_url = file_details.download_url
         else:
             response.image_url = None
 
@@ -225,9 +223,7 @@ class TaskService:
                     file_storage_id=task.file_storage_id,
                     entity_type=FileStorageEntity.TASK,
                 )
-                task.image_url = await self.storage_service.get_signed_asset_url(
-                    storage_key=file_details.storage_key
-                )
+                task.image_url = file_details.download_url
             else:
                 task.image_url = None
 
@@ -427,9 +423,7 @@ class TaskService:
                 file_storage_id=response.file_storage_id,
                 entity_type=FileStorageEntity.TASK,
             )
-            response.image_url = await self.storage_service.get_signed_asset_url(
-                storage_key=file_details.storage_key
-            )
+            response.image_url = file_details.download_url
         else:
             response.image_url = None
         logger.info(
@@ -556,9 +550,7 @@ class TaskService:
                 file_storage_id=response.file_storage_id,
                 entity_type=FileStorageEntity.TASK,
             )
-            response.image_url = await self.storage_service.get_signed_asset_url(
-                storage_key=file_details.storage_key
-            )
+            response.image_url = file_details.download_url
         else:
             response.image_url = None
 
@@ -593,9 +585,7 @@ class TaskService:
                     file_storage_id=subtask.file_storage_id,
                     entity_type=FileStorageEntity.SUBTASK,
                 )
-                subtask.image_url = await self.storage_service.get_signed_asset_url(
-                    storage_key=file_details.storage_key
-                )
+                subtask.image_url = file_details.download_url
             else:
                 subtask.image_url = None
 
@@ -722,9 +712,7 @@ class TaskService:
                 file_storage_id=response.file_storage_id,
                 entity_type=FileStorageEntity.SUBTASK,
             )
-            response.image_url = await self.storage_service.get_signed_asset_url(
-                storage_key=file_details.storage_key
-            )
+            response.image_url = file_details.download_url
         else:
             response.image_url = None
 

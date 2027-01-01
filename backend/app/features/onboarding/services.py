@@ -179,9 +179,10 @@ class OnboardingService:
         total = (await self.db.execute(count_query)).scalar_one()
 
         response = {"items": questions, "total": total}
+
         response = OnboardingQuestionnaireReadResponseSchema.model_validate(
             response
-        ).model_config(mode="json")
+        ).model_dump()
 
         await set_cache(
             cache_key=ONBOARDING_QUESTIONS_CACHE_KEY,
@@ -189,7 +190,7 @@ class OnboardingService:
             ttl=settings.ASSET_TOKEN_EXPIRY_SECONDS,
         )
 
-        return response
+        return SimpleNamespace(**response)
 
     async def edit_onboarding_question(
         self,
